@@ -3,553 +3,1057 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KLAXON // Annunciator Panel</title>
+  <title>KLAXON</title>
   <style>
     :root {
-      --bg-chassis: #121316;
-      --bg-bezel: #1b1d22;
-      --border-bezel: #2c3038;
-      --tile-off-bg: #17191d;
-      --tile-off-text: #454a54;
-      --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --bg: #08090b;
+      --cell-empty: #0d0f12;
+      --tile-off: #13151a;
+      --tile-off-fg: #3b404c;
+      --dimmer: 1;
+      --cols: 4;
+      --rows: 4;
+      --mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
     }
 
-    * {
-      box-sizing: border-box;
-      user-select: none;
-    }
+    * { box-sizing: border-box; user-select: none; }
 
-    body {
+    html, body {
       margin: 0;
-      min-height: 100vh;
-      background-color: var(--bg-chassis);
-      background-image: radial-gradient(circle at 50% 0%, #1e2128 0%, #0d0e11 100%);
+      width: 100vw;
+      height: 100vh;
+      background: var(--bg);
       color: #d8dee9;
-      font-family: var(--font-sans);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 1.5rem;
+      font-family: var(--mono);
+      overflow: hidden;
     }
 
-    /* --- Master Control Bezel --- */
-    .control-bar {
+    /* Full-bleed annunciator matrix */
+    #matrix {
       width: 100%;
-      max-width: 1200px;
-      background: var(--bg-bezel);
-      border: 2px solid var(--border-bezel);
-      border-radius: 6px;
-      padding: 0.85rem 1.25rem;
-      margin-bottom: 1.5rem;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    .brand-title {
-      font-family: var(--font-mono);
-      font-weight: 800;
-      font-size: 1.25rem;
-      letter-spacing: 0.18em;
-      color: #eceff4;
-    }
-
-    .conn-badge {
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
-      padding: 0.2rem 0.5rem;
-      border-radius: 3px;
-      background: #2e1518;
-      color: #ff5555;
-      border: 1px solid #662229;
-      letter-spacing: 0.08em;
-    }
-
-    .conn-badge.online {
-      background: #132a1c;
-      color: #4ade80;
-      border-color: #22543d;
-    }
-
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.65rem;
-    }
-
-    .hw-btn {
-      font-family: var(--font-mono);
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      padding: 0.55rem 0.95rem;
-      border-radius: 4px;
-      border: 1px solid #3b404b;
-      background: linear-gradient(180deg, #2b2f38 0%, #1f2229 100%);
-      color: #cfd6e3;
-      cursor: pointer;
-      box-shadow: 0 3px 0 #0b0c0e, inset 0 1px 0 rgba(255, 255, 255, 0.1);
-      transition: transform 0.06s, box-shadow 0.06s, border-color 0.15s;
-    }
-
-    .hw-btn:active {
-      transform: translateY(2px);
-      box-shadow: 0 1px 0 #0b0c0e;
-    }
-
-    .hw-btn.armed {
-      background: linear-gradient(180deg, #1b3b28 0%, #12281b 100%);
-      border-color: #34d399;
-      color: #6ee7b7;
-      box-shadow: 0 3px 0 #0b0c0e, 0 0 12px rgba(52, 211, 153, 0.25);
-    }
-
-    .hw-btn.unarmed {
-      background: linear-gradient(180deg, #422a14 0%, #2b1a0b 100%);
-      border-color: #f59e0b;
-      color: #fcd34d;
-      animation: pulse-border 2s infinite;
-    }
-
-    .hw-btn.ack-active {
-      background: linear-gradient(180deg, #5c1919 0%, #3b0d0d 100%);
-      border-color: #ef4444;
-      color: #fca5a5;
-      box-shadow: 0 3px 0 #0b0c0e, 0 0 15px rgba(239, 68, 68, 0.4);
-    }
-
-    .hw-btn.edit-active {
-      background: linear-gradient(180deg, #1e3a5f 0%, #13253d 100%);
-      border-color: #38bdf8;
-      color: #7dd3fc;
-    }
-
-    /* --- Annunciator Matrix Chassis --- */
-    .panel-chassis {
-      width: 100%;
-      max-width: 1200px;
-      background: #0e1013;
-      border: 3px solid #262930;
-      border-radius: 8px;
-      padding: 1.25rem;
-      box-shadow: inset 0 0 25px rgba(0, 0, 0, 0.9), 0 15px 35px rgba(0, 0, 0, 0.7);
-      position: relative;
-    }
-
-    .tile-grid {
+      height: 100%;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+      grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+      gap: 3px;
+      padding: 3px;
+      filter: brightness(var(--dimmer));
     }
 
-    /* --- Individual Annunciator Lightbox Tile --- */
+    /* Empty grid slots (visible only when unlocked with 'l') */
+    .grid-slot {
+      background: transparent;
+      border-radius: 2px;
+      transition: background 0.12s;
+    }
+    body.unlocked .grid-slot {
+      background: var(--cell-empty);
+      outline: 1px dashed #222630;
+    }
+    .grid-slot.drag-over {
+      background: #182232 !important;
+      outline: 1px solid #38bdf8 !important;
+    }
+
+    /* Annunciator Tiles */
     .tile {
       position: relative;
-      height: 92px;
-      background: var(--tile-off-bg);
-      border: 2px solid #282c34;
-      border-radius: 4px;
-      padding: 0.65rem;
+      background: var(--tile-off);
+      border-radius: 2px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
+      padding: 0.5rem;
       cursor: pointer;
-      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85), 0 2px 4px rgba(0, 0, 0, 0.5);
-      transition: background-color 0.12s, box-shadow 0.12s, border-color 0.12s;
       overflow: hidden;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.85);
+      transition: background 0.1s, box-shadow 0.1s, transform 0.06s;
+      z-index: 2;
     }
 
-    /* Subtle translucent plastic lens texture */
-    .tile::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0.18) 100%);
-      pointer-events: none;
-    }
+    .tile:active { transform: scale(0.99); }
 
-    /* Pushbutton variant styling */
-    .tile.type-button {
-      border-width: 3px;
-      border-style: outset;
-      border-color: #3e4451;
-      background: #1d2026;
-    }
-
-    .tile.type-button:active {
-      border-style: inset;
-      transform: scale(0.98);
+    body.unlocked .tile {
+      cursor: grab;
+      outline: 1px dashed #38bdf8;
     }
 
     .tile-label {
-      font-family: var(--font-mono);
       font-weight: 800;
-      font-size: 0.95rem;
-      letter-spacing: 0.06em;
-      line-height: 1.2;
-      color: var(--tile-off-text);
-      z-index: 1;
-      word-break: break-word;
-    }
-
-    .tile-sublabel {
-      font-family: var(--font-mono);
-      font-size: 0.68rem;
+      font-size: clamp(0.85rem, 1.8vw, 1.5rem);
       letter-spacing: 0.08em;
+      color: var(--tile-off-fg);
+      line-height: 1.15;
+      z-index: 2;
+    }
+
+    .tile-sub {
+      font-size: clamp(0.62rem, 1vw, 0.85rem);
+      letter-spacing: 0.1em;
+      color: #2c303a;
       margin-top: 0.35rem;
-      color: #363a42;
-      z-index: 1;
+      z-index: 2;
     }
 
-    .tile-badge {
+    .tile-readout {
+      font-weight: 800;
+      font-size: clamp(1.3rem, 3vw, 2.6rem);
+      letter-spacing: 0.04em;
+      color: #64748b;
+      margin-top: 0.25rem;
+      z-index: 2;
+    }
+
+    /* Guarded Switch Visual */
+    .guard-cover {
       position: absolute;
-      top: 4px;
-      right: 6px;
-      font-family: var(--font-mono);
-      font-size: 0.58rem;
-      color: #4c525e;
-      letter-spacing: 0.05em;
+      inset: 4px;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(245, 158, 11, 0.06),
+        rgba(245, 158, 11, 0.06) 6px,
+        rgba(0, 0, 0, 0.2) 6px,
+        rgba(0, 0, 0, 0.2) 12px
+      );
+      pointer-events: none;
+      transition: transform 0.18s ease, opacity 0.18s ease;
+      z-index: 3;
+    }
+    .tile.guard-open .guard-cover {
+      transform: translateY(-92%);
+      opacity: 0.35;
     }
 
-    /* --- Illuminated Color Palettes --- */
-    .tile.lit-red {
-      background: radial-gradient(circle, #ff3b3b 0%, #b91c1c 85%);
-      border-color: #fca5a5;
-      box-shadow: 0 0 22px rgba(239, 68, 68, 0.75), inset 0 0 12px rgba(255, 255, 255, 0.4);
+    /* Lit States */
+    .lit-red {
+      background: radial-gradient(circle, #ff3b3b 0%, #991b1b 90%);
+      box-shadow: 0 0 28px rgba(239, 68, 68, 0.65), inset 0 0 14px rgba(255, 255, 255, 0.3);
     }
-    .tile.lit-red .tile-label { color: #ffffff; text-shadow: 0 0 6px rgba(0,0,0,0.8); }
-    .tile.lit-red .tile-sublabel { color: #fee2e2; }
+    .lit-red .tile-label, .lit-red .tile-readout { color: #fff; text-shadow: 0 0 8px rgba(0,0,0,0.7); }
+    .lit-red .tile-sub { color: #fecaca; }
 
-    .tile.lit-amber {
-      background: radial-gradient(circle, #fbbf24 0%, #b45309 85%);
-      border-color: #fde68a;
-      box-shadow: 0 0 22px rgba(245, 158, 11, 0.7), inset 0 0 12px rgba(255, 255, 255, 0.35);
+    .lit-amber {
+      background: radial-gradient(circle, #fbbf24 0%, #92400e 90%);
+      box-shadow: 0 0 26px rgba(245, 158, 11, 0.6), inset 0 0 14px rgba(255, 255, 255, 0.3);
     }
-    .tile.lit-amber .tile-label { color: #1a1100; text-shadow: 0 1px 0 rgba(255,255,255,0.35); }
-    .tile.lit-amber .tile-sublabel { color: #451a03; font-weight: 700; }
+    .lit-amber .tile-label, .lit-amber .tile-readout { color: #140d00; }
+    .lit-amber .tile-sub { color: #451a03; font-weight: 700; }
 
-    .tile.lit-green {
-      background: radial-gradient(circle, #34d399 0%, #047857 85%);
-      border-color: #a7f3d0;
-      box-shadow: 0 0 20px rgba(16, 185, 129, 0.65), inset 0 0 12px rgba(255, 255, 255, 0.35);
+    .lit-green {
+      background: radial-gradient(circle, #34d399 0%, #065f46 90%);
+      box-shadow: 0 0 24px rgba(16, 185, 129, 0.55), inset 0 0 12px rgba(255, 255, 255, 0.25);
     }
-    .tile.lit-green .tile-label { color: #022c22; text-shadow: 0 1px 0 rgba(255,255,255,0.3); }
-    .tile.lit-green .tile-sublabel { color: #064e3b; font-weight: 700; }
+    .lit-green .tile-label, .lit-green .tile-readout { color: #022c22; }
+    .lit-green .tile-sub { color: #064e3b; font-weight: 700; }
 
-    .tile.lit-white {
-      background: radial-gradient(circle, #ffffff 0%, #cbd5e1 85%);
-      border-color: #ffffff;
-      box-shadow: 0 0 22px rgba(248, 250, 252, 0.75), inset 0 0 12px rgba(255, 255, 255, 0.5);
+    .lit-white {
+      background: radial-gradient(circle, #f8fafc 0%, #94a3b8 90%);
+      box-shadow: 0 0 26px rgba(248, 250, 252, 0.6), inset 0 0 12px rgba(255, 255, 255, 0.4);
     }
-    .tile.lit-white .tile-label { color: #0f172a; }
-    .tile.lit-white .tile-sublabel { color: #334155; font-weight: 700; }
+    .lit-white .tile-label, .lit-white .tile-readout { color: #0f172a; }
+    .lit-white .tile-sub { color: #1e293b; font-weight: 700; }
 
-    .tile.lit-blue {
-      background: radial-gradient(circle, #38bdf8 0%, #0369a1 85%);
-      border-color: #bae6fd;
-      box-shadow: 0 0 22px rgba(56, 189, 248, 0.7), inset 0 0 12px rgba(255, 255, 255, 0.4);
+    .lit-blue {
+      background: radial-gradient(circle, #38bdf8 0%, #075985 90%);
+      box-shadow: 0 0 26px rgba(56, 189, 248, 0.6), inset 0 0 12px rgba(255, 255, 255, 0.3);
     }
-    .tile.lit-blue .tile-label { color: #ffffff; text-shadow: 0 0 6px rgba(0,0,0,0.75); }
-    .tile.lit-blue .tile-sublabel { color: #e0f2fe; }
+    .lit-blue .tile-label, .lit-blue .tile-readout { color: #fff; }
+    .lit-blue .tile-sub { color: #e0f2fe; }
 
-    /* --- ISA-18.1 Flash Animations --- */
+    /* ISA-18.1 Flash Cadence */
     @keyframes flash-fast {
-      0%, 49% { opacity: 1; filter: brightness(1.15); }
-      50%, 100% { opacity: 0.22; filter: brightness(0.4); }
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.2; }
     }
-
     @keyframes flash-slow {
       0%, 49% { opacity: 0.95; }
       50%, 100% { opacity: 0.25; }
     }
+    .state-ALARM_UNACK { animation: flash-fast 0.4s infinite; }
+    .state-RINGBACK { animation: flash-slow 1.2s infinite; }
 
-    @keyframes pulse-border {
-      0%, 100% { box-shadow: 0 3px 0 #0b0c0e, 0 0 4px rgba(245, 158, 11, 0.2); }
-      50% { box-shadow: 0 3px 0 #0b0c0e, 0 0 14px rgba(245, 158, 11, 0.6); }
+    /* Micro status whisper (top-right corner, barely visible) */
+    #whisper {
+      position: fixed;
+      bottom: 6px;
+      right: 10px;
+      font-size: 0.65rem;
+      letter-spacing: 0.12em;
+      color: rgba(255, 255, 255, 0.22);
+      pointer-events: none;
+      z-index: 20;
     }
 
-    .state-ALARM_UNACK {
-      animation: flash-fast 0.4s infinite;
-    }
-
-    .state-RINGBACK {
-      animation: flash-slow 1.2s infinite;
-    }
-
-    /* --- Edit Mode Styling --- */
-    .edit-mode .tile {
-      border-style: dashed;
-      border-color: #38bdf8;
-    }
-
-    .add-tile-card {
-      height: 92px;
-      border: 2px dashed #3b4252;
-      border-radius: 4px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: var(--font-mono);
-      font-size: 0.85rem;
-      color: #81a1c1;
-      cursor: pointer;
-      background: rgba(255, 255, 255, 0.02);
-    }
-
-    .add-tile-card:hover {
-      border-color: #38bdf8;
-      color: #38bdf8;
-      background: rgba(56, 189, 248, 0.05);
-    }
-
-    /* --- Configuration Modal --- */
-    .modal-backdrop {
+    /* Minimal Modals (Only appear on 'n', 'o', or clicking tile when unlocked) */
+    .overlay {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.8);
+      background: rgba(5, 6, 8, 0.88);
       display: none;
       align-items: center;
       justify-content: center;
       z-index: 50;
       padding: 1rem;
     }
+    .overlay.open { display: flex; }
 
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal {
-      background: #1b1e24;
-      border: 1px solid #3b4252;
-      border-radius: 6px;
+    .dialog {
+      background: #111318;
+      border: 1px solid #262a34;
       width: 100%;
-      max-width: 500px;
-      padding: 1.5rem;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
-    }
-
-    .modal h3 {
-      margin: 0 0 1rem 0;
-      font-family: var(--font-mono);
-      letter-spacing: 0.08em;
-      color: #eceff4;
-      border-bottom: 1px solid #2e3440;
-      padding-bottom: 0.6rem;
-    }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+      max-width: 620px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
       gap: 0.85rem;
     }
 
-    .form-group {
+    .dialog-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      color: #94a3b8;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tab-btn, .btn {
+      background: #191c24;
+      border: 1px solid #2c313d;
+      color: #cbd5e1;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 0.4rem 0.7rem;
+      cursor: pointer;
+      letter-spacing: 0.06em;
+    }
+    .tab-btn.active, .btn-primary {
+      background: #1e293b;
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+    .btn-danger {
+      border-color: #7f1d1d;
+      color: #f87171;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+    }
+    .span-2 { grid-column: span 2; }
+
+    .field {
       display: flex;
       flex-direction: column;
-      gap: 0.3rem;
+      gap: 0.25rem;
     }
-
-    .form-group.full {
-      grid-column: span 2;
+    .field label {
+      font-size: 0.65rem;
+      color: #64748b;
+      letter-spacing: 0.08em;
     }
-
-    label {
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      color: #9aa5b1;
-      text-transform: uppercase;
+    input, select, textarea {
+      background: #090a0d;
+      border: 1px solid #242832;
+      color: #e2e8f0;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 0.45rem 0.55rem;
+      width: 100%;
     }
-
-    input, select {
-      background: #111317;
-      border: 1px solid #3b4252;
-      border-radius: 4px;
-      padding: 0.5rem 0.65rem;
-      color: #eceff4;
-      font-family: var(--font-mono);
-      font-size: 0.85rem;
+    textarea {
+      min-height: 220px;
+      resize: vertical;
+      line-height: 1.4;
     }
-
-    input:focus, select:focus {
+    input:focus, select:focus, textarea:focus {
       outline: none;
       border-color: #38bdf8;
     }
 
-    .webhook-hint {
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      background: #111317;
-      padding: 0.5rem;
-      border-radius: 4px;
-      color: #88c0d0;
-      word-break: break-all;
+    .tpl-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
     }
 
-    .modal-actions {
-      margin-top: 1.25rem;
+    .row-end {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       gap: 0.5rem;
-    }
-
-    .btn-danger {
-      background: #4c1d1d;
-      border-color: #991b1b;
-      color: #fca5a5;
+      margin-top: 0.4rem;
     }
   </style>
 </head>
 <body>
 
-  <!-- Top Bezel Controls -->
-  <div class="control-bar">
-    <div class="brand">
-      <div class="brand-title">KLAXON</div>
-      <div id="conn-badge" class="conn-badge">OFFLINE</div>
-    </div>
+  <div id="matrix"></div>
+  <div id="whisper"></div>
 
-    <div class="controls">
-      <button id="btn-arm" class="hw-btn unarmed" onclick="toggleAudioArm()">ARM AUDIO</button>
-      <button id="btn-ack" class="hw-btn" onclick="acknowledgeAll()">ACK / SILENCE</button>
-      <button id="btn-test" class="hw-btn"
-              onmousedown="triggerLampTest(true)"
-              onmouseup="triggerLampTest(false)"
-              onmouseleave="triggerLampTest(false)">LAMP TEST</button>
-      <button id="btn-edit" class="hw-btn" onclick="toggleEditMode()">EDIT PANEL</button>
-    </div>
-  </div>
+  <!-- MODAL: CREATE / EDIT WIDGET ('n' or click while unlocked) -->
+  <div id="modal-widget" class="overlay">
+    <div class="dialog">
+      <div class="dialog-head">
+        <span id="w-modal-title">NEW WIDGET</span>
+        <div class="tabs">
+          <button type="button" class="tab-btn active" id="tab-w-vis" onclick="switchWidgetTab('visual')">VISUAL</button>
+          <button type="button" class="tab-btn" id="tab-w-json" onclick="switchWidgetTab('json')">JSON</button>
+        </div>
+      </div>
 
-  <!-- Main Annunciator Grid -->
-  <div id="panel-chassis" class="panel-chassis">
-    <div id="tile-grid" class="tile-grid"></div>
-  </div>
+      <!-- Template Quick-Fill -->
+      <div id="tpl-bar" class="tpl-strip"></div>
 
-  <!-- Tile Configuration Modal -->
-  <div id="modal-backdrop" class="modal-backdrop">
-    <div class="modal">
-      <h3 id="modal-title">CONFIGURE TILE</h3>
-      <form id="tile-form" onsubmit="saveTile(event)">
-        <div class="form-grid">
-          <div class="form-group">
-            <label>Tile ID (Slug)</label>
-            <input type="text" id="f-id" required placeholder="e.g. server-plex" />
-          </div>
-          <div class="form-group">
-            <label>Grid Position</label>
-            <input type="number" id="f-position" value="0" min="0" />
-          </div>
+      <!-- Visual Form -->
+      <form id="w-visual-form" class="grid-2" onsubmit="submitWidgetVisual(event)">
+        <div class="field">
+          <label>ID (WEBHOOK SLUG)</label>
+          <input id="w-id" required placeholder="server-01" />
+        </div>
+        <div class="field">
+          <label>TYPE</label>
+          <select id="w-type">
+            <option value="light">LIGHT</option>
+            <option value="readout">READOUT</option>
+            <option value="button">BUTTON</option>
+            <option value="guarded_switch">GUARDED SWITCH</option>
+            <option value="spacer">SPACER / HEADER</option>
+          </select>
+        </div>
 
-          <div class="form-group">
-            <label>Main Legend</label>
-            <input type="text" id="f-label" required placeholder="PLEX MEDIA" maxlength="22" />
-          </div>
-          <div class="form-group">
-            <label>Sub-Legend</label>
-            <input type="text" id="f-sublabel" placeholder="PORT 32400" maxlength="24" />
-          </div>
+        <div class="field">
+          <label>LEGEND</label>
+          <input id="w-label" required placeholder="MAIN BUS" />
+        </div>
+        <div class="field">
+          <label>SUB-LEGEND</label>
+          <input id="w-sublabel" placeholder="NOMINAL" />
+        </div>
 
-          <div class="form-group">
-            <label>Tile Type</label>
-            <select id="f-tile-type">
-              <option value="indicator">Indicator Light</option>
-              <option value="button">Momentary Pushbutton</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Lens Color</label>
-            <select id="f-color">
-              <option value="red">Red (Critical / Warning)</option>
-              <option value="amber">Amber (Caution)</option>
-              <option value="white">White (Status / Info)</option>
-              <option value="green">Green (Ready / Active)</option>
-              <option value="blue">Blue (Advisory)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label>Alarm Sound Profile</label>
-            <div style="display:flex; gap:4px;">
-              <select id="f-sound" style="flex:1;">
-                <option value="klaxon">Classic Klaxon Horn</option>
-                <option value="caution">Master Caution Chime</option>
-                <option value="pulse">Industrial Pulse</option>
-                <option value="chime">Soft Single Chime</option>
-                <option value="none">Silent (Visual Only)</option>
-              </select>
-              <button type="button" class="hw-btn" style="padding:0.4rem 0.6rem;" onclick="previewFormSound()">▶</button>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label>Input / Action Source</label>
-            <select id="f-source-type" onchange="updateSourceHelp()">
-              <option value="webhook">Incoming Webhook (HA/API)</option>
-              <option value="ping">ICMP Ping Monitor</option>
-              <option value="tcp">TCP Port Monitor</option>
-              <option value="http">HTTP Status Monitor</option>
-              <option value="action">Outbound Button Webhook</option>
-            </select>
-          </div>
-
-          <div class="form-group full" id="target-group">
-            <label id="f-target-label">Target (IP / Host:Port / URL)</label>
-            <input type="text" id="f-source-target" placeholder="192.168.1.50 or http://..." />
-          </div>
-
-          <div class="form-group">
-            <label>Poll Interval (sec)</label>
-            <input type="number" id="f-interval" value="15" min="5" />
-          </div>
-          <div class="form-group">
-            <label>Fail Threshold (checks)</label>
-            <input type="number" id="f-threshold" value="2" min="1" />
-          </div>
-
-          <div class="form-group full">
-            <label>Webhook Endpoint</label>
-            <div class="webhook-hint" id="webhook-url-preview">POST /api/hooks/...</div>
+        <div class="field">
+          <label>COLOR</label>
+          <select id="w-color">
+            <option value="red">RED</option>
+            <option value="amber">AMBER</option>
+            <option value="white">WHITE</option>
+            <option value="green">GREEN</option>
+            <option value="blue">BLUE</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>SOUND</label>
+          <div style="display:flex; gap:4px;">
+            <select id="w-sound"></select>
+            <button type="button" class="btn" onclick="previewSelectedSound()">▶</button>
           </div>
         </div>
 
-        <div class="modal-actions">
-          <button type="button" id="btn-delete" class="hw-btn btn-danger" onclick="deleteCurrentTile()">DELETE</button>
-          <div style="display:flex; gap:0.5rem;">
-            <button type="button" class="hw-btn" onclick="closeModal()">CANCEL</button>
-            <button type="submit" class="hw-btn armed">SAVE TILE</button>
+        <div class="field">
+          <label>ROW / COL</label>
+          <div style="display:flex; gap:4px;">
+            <input type="number" id="w-row" min="0" value="0" />
+            <input type="number" id="w-col" min="0" value="0" />
+          </div>
+        </div>
+        <div class="field">
+          <label>SPAN (ROWS × COLS)</label>
+          <div style="display:flex; gap:4px;">
+            <input type="number" id="w-rspan" min="1" value="1" />
+            <input type="number" id="w-cspan" min="1" value="1" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>INPUT SOURCE</label>
+          <select id="w-source">
+            <option value="webhook">WEBHOOK (POST)</option>
+            <option value="ping">ICMP PING</option>
+            <option value="tcp">TCP PORT</option>
+            <option value="http_status">HTTP STATUS</option>
+            <option value="http_json">HTTP JSON</option>
+            <option value="manual">MANUAL / ACTION</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>TARGET (IP / HOST:PORT / URL)</label>
+          <input id="w-target" placeholder="192.168.1.1" />
+        </div>
+
+        <div class="field">
+          <label>INTERVAL (S) / FAIL COUNT</label>
+          <div style="display:flex; gap:4px;">
+            <input type="number" id="w-interval" min="5" value="15" />
+            <input type="number" id="w-threshold" min="1" value="2" />
+          </div>
+        </div>
+        <div class="field">
+          <label>RULE (PATH | OP | VALUE)</label>
+          <div style="display:flex; gap:4px;">
+            <input id="w-rule-path" placeholder="status" />
+            <select id="w-rule-op" style="width:75px;">
+              <option value="truthy">truthy</option>
+              <option value="==">==</option>
+              <option value="!=">!=</option>
+              <option value=">">&gt;</option>
+              <option value="<">&lt;</option>
+              <option value="contains">has</option>
+            </select>
+            <input id="w-rule-val" placeholder="down" />
+          </div>
+        </div>
+
+        <div class="field span-2">
+          <label>VALUE PATH (FOR READOUT) / OUTBOUND ACTION URL</label>
+          <div style="display:flex; gap:4px;">
+            <input id="w-val-path" placeholder="value" />
+            <input id="w-action-url" placeholder="http://outbound-webhook-url" />
+          </div>
+        </div>
+
+        <div class="span-2 row-end">
+          <button type="button" id="btn-w-del" class="btn btn-danger" onclick="deleteWidget()">DELETE</button>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn" onclick="closeModals()">ESC</button>
+            <button type="submit" class="btn btn-primary">SAVE</button>
           </div>
         </div>
       </form>
+
+      <!-- Raw JSON Editor for Widget -->
+      <div id="w-json-box" style="display:none; flex-direction:column; gap:0.65rem;">
+        <textarea id="w-raw-json"></textarea>
+        <div class="row-end">
+          <span style="font-size:0.65rem; color:#64748b;" id="w-hook-hint"></span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn" onclick="closeModals()">ESC</button>
+            <button type="button" class="btn btn-primary" onclick="submitWidgetJson()">SAVE JSON</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: OTHER CONFIG ('o') -->
+  <div id="modal-other" class="overlay">
+    <div class="dialog">
+      <div class="dialog-head">
+        <span>SYSTEM CONFIG</span>
+        <div class="tabs">
+          <button type="button" class="tab-btn active" id="tab-o-panel" onclick="switchOtherTab('panel')">GRID</button>
+          <button type="button" class="tab-btn" id="tab-o-raw" onclick="switchOtherTab('raw')">YAML / JSON</button>
+        </div>
+      </div>
+
+      <!-- Panel Settings -->
+      <form id="o-panel-form" class="grid-2" onsubmit="savePanelSettings(event)">
+        <div class="field">
+          <label>ROWS</label>
+          <input type="number" id="s-rows" min="1" max="16" value="4" />
+        </div>
+        <div class="field">
+          <label>COLUMNS</label>
+          <input type="number" id="s-cols" min="1" max="16" value="4" />
+        </div>
+        <div class="field span-2">
+          <label>BRIGHTNESS DIMMER (%)</label>
+          <input type="range" id="s-dimmer" min="20" max="100" value="100" oninput="document.documentElement.style.setProperty('--dimmer', this.value / 100)" />
+        </div>
+        <div class="span-2 row-end">
+          <span style="font-size:0.65rem; color:#475569;">KEYS: [N] NEW · [L] UNLOCK/DRAG · [O] CONFIG · [SPACE] ACK · [T] TEST</span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn" onclick="closeModals()">ESC</button>
+            <button type="submit" class="btn btn-primary">APPLY</button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Full Declarative YAML/JSON Editor -->
+      <div id="o-raw-box" style="display:none; flex-direction:column; gap:0.65rem;">
+        <div style="display:flex; gap:4px;">
+          <button type="button" class="btn" onclick="loadRawConfig('yaml')">YAML</button>
+          <button type="button" class="btn" onclick="loadRawConfig('json')">JSON</button>
+        </div>
+        <textarea id="o-raw-text" style="min-height:300px;"></textarea>
+        <div class="row-end">
+          <span id="o-raw-err" style="font-size:0.68rem; color:#f87171;"></span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn" onclick="closeModals()">ESC</button>
+            <button type="button" class="btn btn-primary" onclick="saveRawConfig()">IMPORT</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
   <script>
-    /* Audio Engine */
-    class KlaxonAudioEngine {
+    /* ========================================================================
+       PROCEDURAL WEB AUDIO SYNTHESIZER
+       ======================================================================== */
+    class SynthEngine {
       constructor() {
         this.ctx = null;
-        this.armed = false;
-        this.activeNodes = [];
-        this.loopTimer = null;
-        this.currentProfile = null;
+        this.timer = null;
+        this.currentKey = null;
       }
 
-      arm() {
+      unlock() {
         if (!this.ctx) {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          this.ctx = new AudioCtx();
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
         }
         if (this.ctx.state === 'suspended') {
           this.ctx.resume();
         }
+      }
+
+      stop() {
+        if (this.timer) {
+          clearInterval(this.timer);
+          this.timer = null;
+        }
+        this.currentKey = null;
+      }
+
+      loop(profileKey, profiles) {
+        if (!profileKey || profileKey === 'none') {
+          this.stop();
+          return;
+        }
+        if (this.currentKey === profileKey && this.timer) return;
+        this.stop();
+        this.currentKey = profileKey;
+        const cfg = profiles[profileKey] || { wave: 'sawtooth', freq: 150, interval_ms: 1100 };
+        this.trigger(cfg);
+        this.timer = setInterval(() => this.trigger(cfg), cfg.interval_ms || 1100);
+      }
+
+      trigger(cfg) {
+        if (!this.ctx || cfg.type === 'none') return;
+        const now = this.ctx.currentTime;
+        const wave = cfg.wave || 'sawtooth';
+        const freq = Number(cfg.freq) || 148;
+
+        // Klaxon-style LFO modulated horn
+        if (cfg.lfo_freq) {
+          const osc1 = this.ctx.createOscillator();
+          const osc2 = this.ctx.createOscillator();
+          const lfo = this.ctx.createOscillator();
+          const lfoGain = this.ctx.createGain();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc1.type = wave;
+          osc2.type = wave;
+          osc1.frequency.setValueAtTime(freq, now);
+          osc2.frequency.setValueAtTime(freq + 5, now);
+          osc1.frequency.exponentialRampToValueAtTime(freq * 0.88, now + 0.65);
+
+          lfo.type = 'square';
+          lfo.frequency.setValueAtTime(cfg.lfo_freq, now);
+          lfoGain.gain.setValueAtTime(22, now);
+
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(620, now);
+          filter.Q.setValueAtTime(2.2, now);
+
+          gain.gain.setValueAtTime(0.01, now);
+          gain.gain.linearRampToValueAtTime(0.28, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc1.frequency);
+          lfoGain.connect(osc2.frequency);
+          osc1.connect(filter);
+          osc2.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          [osc1, osc2, lfo].forEach(n => { n.start(now); n.stop(now + 0.7); });
+          return;
+        }
+
+        // Multi-pulse or dual-tone
+        const freqs = cfg.freq2 ? [freq, Number(cfg.freq2)] : [freq];
+        const pulses = Number(cfg.pulses) || 1;
+        for (let p = 0; p < pulses; p++) {
+          const offset = p * 0.16;
+          freqs.forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = wave;
+            osc.frequency.setValueAtTime(f, now + offset);
+            gain.gain.setValueAtTime(0.001, now + offset);
+            gain.gain.linearRampToValueAtTime(idx === 0 ? 0.2 : 0.13, now + offset + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + (pulses > 1 ? 0.12 : 0.5));
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.55);
+          });
+        }
+      }
+    }
+
+    /* ========================================================================
+       STATE & WEBSOCKET SYNC
+       ======================================================================== */
+    const synth = new SynthEngine();
+    let state = { settings: { cols: 4, rows: 4, dimmer: 100 }, sounds: {}, widgets: [] };
+    let templates = [];
+    let unlocked = false;
+    let lampTest = false;
+    let editingWidget = null;
+    let rawFormat = 'yaml';
+    let guardTimers = {};
+    let ws = null;
+
+    // Unlock browser AudioContext automatically on any user gesture
+    ['pointerdown', 'keydown'].forEach(evt => {
+      window.addEventListener(evt, () => synth.unlock(), { once: false });
+    });
+
+    function connect() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${location.host}/ws`);
+
+      ws.onopen = () => updateWhisper();
+      ws.onclose = () => {
+        document.getElementById('whisper').textContent = 'OFFLINE';
+        setTimeout(connect, 2000);
+      };
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+        if (msg.type === 'FULL_SYNC') {
+          state = msg;
+          applySettings();
+          renderMatrix();
+          evaluateAudio();
+        } else if (msg.type === 'LAMP_TEST') {
+          lampTest = msg.active;
+          renderMatrix();
+        }
+      };
+    }
+
+    async function loadTemplates() {
+      const res = await fetch('/api/templates');
+      templates = await res.json();
+    }
+
+    function applySettings() {
+      const s = state.settings || {};
+      document.documentElement.style.setProperty('--cols', s.cols || 4);
+      document.documentElement.style.setProperty('--rows', s.rows || 4);
+      document.documentElement.style.setProperty('--dimmer', (s.dimmer || 100) / 100);
+      updateWhisper();
+    }
+
+    function updateWhisper() {
+      const w = document.getElementById('whisper');
+      w.textContent = unlocked ? 'UNLOCKED [DRAG / CLICK]' : '';
+    }
+
+    function evaluateAudio() {
+      const unack = state.widgets.filter(w => w.state === 'ALARM_UNACK' && w.sound_profile !== 'none');
+      const ring = state.widgets.filter(w => w.state === 'RINGBACK' && w.sound_profile !== 'none');
+      if (unack.length > 0) {
+        const prio = { red: 1, amber: 2, blue: 3, white: 4, green: 5 };
+        unack.sort((a, b) => (prio[a.color] || 9) - (prio[b.color] || 9));
+        synth.loop(unack[0].sound_profile, state.sounds);
+      } else if (ring.length > 0) {
+        synth.loop('chime', state.sounds);
+      } else {
+        synth.stop();
+      }
+    }
+
+    /* ========================================================================
+       MATRIX RENDERING & DRAG-AND-DROP
+       ======================================================================== */
+    function renderMatrix() {
+      const matrix = document.getElementById('matrix');
+      matrix.innerHTML = '';
+      const rows = Number(state.settings.rows) || 4;
+      const cols = Number(state.settings.cols) || 4;
+
+      // Render background drop slots (active when unlocked)
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const slot = document.createElement('div');
+          slot.className = 'grid-slot';
+          slot.style.gridRow = `${r + 1} / span 1`;
+          slot.style.gridColumn = `${c + 1} / span 1`;
+
+          slot.ondragover = (e) => {
+            if (!unlocked) return;
+            e.preventDefault();
+            slot.classList.add('drag-over');
+          };
+          slot.ondragleave = () => slot.classList.remove('drag-over');
+          slot.ondrop = async (e) => {
+            e.preventDefault();
+            slot.classList.remove('drag-over');
+            const widgetId = e.dataTransfer.getData('text/plain');
+            const w = state.widgets.find(x => x.id === widgetId);
+            if (w) {
+              await fetch('/api/widgets', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ...w, row: r, col: c })
+              });
+            }
+          };
+          matrix.appendChild(slot);
+        }
+      }
+
+      // Render widgets on top of grid coordinates
+      state.widgets.forEach(w => {
+        const el = document.createElement('div');
+        el.className = 'tile';
+        el.style.gridRow = `${(w.row || 0) + 1} / span ${w.row_span || 1}`;
+        el.style.gridColumn = `${(w.col || 0) + 1} / span ${w.col_span || 1}`;
+
+        const lit = lampTest ||
+                    w.state === 'ALARM_UNACK' ||
+                    w.state === 'ALARM_ACK' ||
+                    w.state === 'RINGBACK' ||
+                    (w.widget_type === 'guarded_switch' && w.switch_on);
+
+        if (lit) el.classList.add(`lit-${w.color || 'amber'}`);
+        if (!lampTest && (w.state === 'ALARM_UNACK' || w.state === 'RINGBACK')) {
+          el.classList.add(`state-${w.state}`);
+        }
+
+        let inner = `<div class="tile-label">${esc(w.label)}</div>`;
+        if (w.widget_type === 'readout') {
+          inner += `<div class="tile-readout">${esc(w.current_value || '--')}</div>`;
+        }
+        if (w.sublabel) {
+          inner += `<div class="tile-sub">${esc(w.sublabel)}</div>`;
+        }
+        if (w.widget_type === 'guarded_switch') {
+          inner += `<div class="guard-cover"></div>`;
+        }
+        el.innerHTML = inner;
+
+        // Drag support when unlocked
+        el.draggable = unlocked;
+        el.ondragstart = (e) => {
+          if (!unlocked) return e.preventDefault();
+          e.dataTransfer.setData('text/plain', w.id);
+        };
+
+        el.onclick = () => onTileClick(w, el);
+        matrix.appendChild(el);
+      });
+    }
+
+    async function onTileClick(w, el) {
+      if (unlocked) {
+        openWidgetModal(w);
+        return;
+      }
+
+      // Guarded switch: 1st click flips cover open for 3s, 2nd click toggles state
+      if (w.widget_type === 'guarded_switch' && !el.classList.contains('guard-open')) {
+        el.classList.add('guard-open');
+        clearTimeout(guardTimers[w.id]);
+        guardTimers[w.id] = setTimeout(() => el.classList.remove('guard-open'), 3000);
+        return;
+      }
+
+      await fetch(`/api/widgets/${encodeURIComponent(w.id)}/interact`, { method: 'POST' });
+    }
+
+    /* ========================================================================
+       KEYBOARD SHORTCUTS ('n', 'l', 'o', 'Space', 't', 'Escape')
+       ======================================================================== */
+    window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        if (e.key === 'Escape') closeModals();
+        return;
+      }
+
+      const key = e.key.toLowerCase();
+      if (key === 'escape') {
+        closeModals();
+        if (unlocked) toggleUnlock(false);
+      } else if (key === 'n') {
+        e.preventDefault();
+        openWidgetModal(null);
+      } else if (key === 'l') {
+        e.preventDefault();
+        toggleUnlock();
+      } else if (key === 'o') {
+        e.preventDefault();
+        openOtherModal();
+      } else if (key === ' ' || key === 'a') {
+        e.preventDefault();
+        fetch('/api/acknowledge', { method: 'POST' });
+      } else if (key === 't' && !e.repeat) {
+        lampTest = true;
+        renderMatrix();
+        if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'LAMP_TEST', active: true }));
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key.toLowerCase() === 't') {
+        lampTest = false;
+        renderMatrix();
+        if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'LAMP_TEST', active: false }));
+      }
+    });
+
+    function toggleUnlock(force) {
+      unlocked = typeof force === 'boolean' ? force : !unlocked;
+      document.body.classList.toggle('unlocked', unlocked);
+      updateWhisper();
+      renderMatrix();
+    }
+
+    function closeModals() {
+      document.getElementById('modal-widget').classList.remove('open');
+      document.getElementById('modal-other').classList.remove('open');
+    }
+
+    /* ========================================================================
+       WIDGET MODAL ('n' or unlocked click) — VISUAL + JSON + TEMPLATES
+       ======================================================================== */
+    function openWidgetModal(w) {
+      editingWidget = w;
+      document.getElementById('w-modal-title').textContent = w ? `EDIT // ${w.id}` : 'NEW WIDGET';
+      document.getElementById('btn-w-del').style.display = w ? 'inline-block' : 'none';
+
+      // Populate sound dropdown
+      const soundSel = document.getElementById('w-sound');
+      soundSel.innerHTML = Object.entries(state.sounds).map(([k, v]) =>
+        `<option value="${k}">${esc(v.name || k)}</option>`
+      ).join('');
+
+      // Populate template quick buttons when creating new
+      const tplBar = document.getElementById('tpl-bar');
+      tplBar.innerHTML = w ? '' : templates.map(t =>
+        `<button type="button" class="btn" onclick="applyTemplate('${t.template_id}')">${esc(t.name)}</button>`
+      ).join('');
+
+      const base = w || {
+        id: `tile-${state.widgets.length + 1}`,
+        row: 0, col: 0, row_span: 1, col_span: 1,
+        widget_type: 'light', label: '', sublabel: '',
+        color: 'amber', sound_profile: 'klaxon',
+        source_type: 'webhook',
+        source_config: { target: '', interval: 15, fail_threshold: 2 },
+        rules: { alarm_when: { path: 'state', op: 'truthy', value: '' }, value_path: '' },
+        actions: { url: '', on_url: '' }
+      };
+
+      fillWidgetForm(base);
+      switchWidgetTab('visual');
+      document.getElementById('modal-widget').classList.add('open');
+    }
+
+    function applyTemplate(tplId) {
+      const tpl = templates.find(t => t.template_id === tplId);
+      if (!tpl) return;
+      const merged = {
+        id: `${tplId}-${state.widgets.length + 1}`,
+        row: 0, col: 0, row_span: 1, col_span: 1,
+        ...tpl.widget
+      };
+      fillWidgetForm(merged);
+    }
+
+    function fillWidgetForm(w) {
+      document.getElementById('w-id').value = w.id;
+      document.getElementById('w-id').disabled = !!editingWidget;
+      document.getElementById('w-type').value = w.widget_type || 'light';
+      document.getElementById('w-label').value = w.label || '';
+      document.getElementById('w-sublabel').value = w.sublabel || '';
+      document.getElementById('w-color').value = w.color || 'amber';
+      document.getElementById('w-sound').value = w.sound_profile || 'klaxon';
+      document.getElementById('w-row').value = w.row ?? 0;
+      document.getElementById('w-col').value = w.col ?? 0;
+      document.getElementById('w-rspan').value = w.row_span ?? 1;
+      document.getElementById('w-cspan').value = w.col_span ?? 1;
+      document.getElementById('w-source').value = w.source_type || 'webhook';
+      document.getElementById('w-target').value = w.source_config?.target || '';
+      document.getElementById('w-interval').value = w.source_config?.interval || 15;
+      document.getElementById('w-threshold').value = w.source_config?.fail_threshold || 2;
+
+      const rule = w.rules?.alarm_when || {};
+      document.getElementById('w-rule-path').value = rule.path || '';
+      document.getElementById('w-rule-op').value = rule.op || 'truthy';
+      document.getElementById('w-rule-val').value = rule.value ?? '';
+      document.getElementById('w-val-path').value = w.rules?.value_path || '';
+      document.getElementById('w-action-url').value = w.actions?.url || w.actions?.on_url || '';
+
+      document.getElementById('w-raw-json').value = JSON.stringify(buildWidgetPayloadFromForm(), null, 2);
+      document.getElementById('w-hook-hint').textContent = `POST ${location.origin}/api/hooks/${w.id}`;
+    }
+
+    function buildWidgetPayloadFromForm() {
+      const op = document.getElementById('w-rule-op').value;
+      let val = document.getElementById('w-rule-val').value;
+      if (val === 'true') val = true;
+      else if (val === 'false') val = false;
+      else if (val !== '' && !isNaN(val) && (op === '>' || op === '<')) val = Number(val);
+
+      const actionUrl = document.getElementById('w-action-url').value.trim();
+      return {
+        id: document.getElementById('w-id').value.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-'),
+        row: Number(document.getElementById('w-row').value) || 0,
+        col: Number(document.getElementById('w-col').value) || 0,
+        row_span: Number(document.getElementById('w-rspan').value) || 1,
+        col_span: Number(document.getElementById('w-cspan').value) || 1,
+        widget_type: document.getElementById('w-type').value,
+        label: document.getElementById('w-label').value.trim(),
+        sublabel: document.getElementById('w-sublabel').value.trim(),
+        color: document.getElementById('w-color').value,
+        sound_profile: document.getElementById('w-sound').value,
+        source_type: document.getElementById('w-source').value,
+        source_config: {
+          target: document.getElementById('w-target').value.trim(),
+          interval: Number(document.getElementById('w-interval').value) || 15,
+          fail_threshold: Number(document.getElementById('w-threshold').value) || 2
+        },
+        rules: {
+          alarm_when: {
+            path: document.getElementById('w-rule-path').value.trim() || 'state',
+            op,
+            value: val
+          },
+          value_path: document.getElementById('w-val-path').value.trim()
+        },
+        actions: actionUrl ? { url: actionUrl, on_url: actionUrl, off_url: actionUrl, method: 'POST' } : {}
+      };
+    }
+
+    function switchWidgetTab(tab) {
+      const isVis = tab === 'visual';
+      document.getElementById('tab-w-vis').classList.toggle('active', isVis);
+      document.getElementById('tab-w-json').classList.toggle('active', !isVis);
+      document.getElementById('w-visual-form').style.display = isVis ? 'grid' : 'none';
+      document.getElementById('w-json-box').style.display = isVis ? 'none' : 'flex';
+      if (!isVis) {
+        document.getElementById('w-raw-json').value = JSON.stringify(buildWidgetPayloadFromForm(), null, 2);
+      }
+    }
+
+    function previewSelectedSound() {
+      synth.unlock();
+      const key = document.getElementById('w-sound').value;
+      if (state.sounds[key]) synth.trigger(state.sounds[key]);
+    }
+
+    async function submitWidgetVisual(e) {
+      e.preventDefault();
+      const payload = buildWidgetPayloadFromForm();
+      await fetch('/api/widgets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      closeModals();
+    }
+
+    async function submitWidgetJson() {
+      const payload = JSON.parse(document.getElementById('w-raw-json').value);
+      await fetch('/api/widgets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      closeModals();
+    }
+
+    async function deleteWidget() {
+      if (!editingWidget) return;
+      await fetch(`/api/widgets/${encodeURIComponent(editingWidget.id)}`, { method: 'DELETE' });
+      closeModals();
+    }
+
+    /* ========================================================================
+       OTHER CONFIG MODAL ('o') — GRID SETTINGS + FULL YAML/JSON EDITOR
+       ======================================================================== */
+    function openOtherModal() {
+      document.getElementById('s-rows').value = state.settings.rows || 4;
+      document.getElementById('s-cols').value = state.settings.cols || 4;
+      document.getElementById('s-dimmer').value = state.settings.dimmer || 100;
+      switchOtherTab('panel');
+      document.getElementById('modal-other').classList.add('open');
+    }
+
+    function switchOtherTab(tab) {
+      const isPanel = tab === 'panel';
+      document.getElementById('tab-o-panel').classList.toggle('active', isPanel);
+      document.getElementById('tab-o-raw').classList.toggle('active', !isPanel);
+      document.getElementById('o-panel-form').style.display = isPanel ? 'grid' : 'none';
+      document.getElementById('o-raw-box').style.display = isPanel ? 'none' : 'flex';
+      if (!isPanel) loadRawConfig(rawFormat);
+    }
+
+    async function savePanelSettings(e) {
+      e.preventDefault();
+      await fetch('/api/panel/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...state.settings,
+          rows: Number(document.getElementById('s-rows').value) || 4,
+          cols: Number(document.getElementById('s-cols').value) || 4,
+          dimmer: Number(document.getElementById('s-dimmer').value) || 100
+        })
+      });
+      closeModals();
+    }
+
+    async function loadRawConfig(fmt) {
+      rawFormat = fmt;
+      document.getElementById('o-raw-err').textContent = '';
+      const res = await fetch(`/api/config/raw?format=${fmt}`);
+      document.getElementById('o-raw-text').value = await res.text();
+    }
+
+    async function saveRawConfig() {
+      const errEl = document.getElementById('o-raw-err');
+      errEl.textContent = '';
+      const res = await fetch('/api/config/raw', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          format: rawFormat,
+          content: document.getElementById('o-raw-text').value
+        })
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        errEl.textContent = data.detail || 'Invalid config';
+        return;
+      }
+      closeModals();
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    loadTemplates();
+    connect();
+  </script>
+</body>
+</html>
