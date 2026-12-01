@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head><title>Klaxon Engine</title></head>
+<body style="background:#111;color:#eee;font-family:monospace;padding:2rem;">
+  <h2>KLAXON ENGINE ONLINE</h2>
+  <p>API Docs: <a href="/docs" style="color:#f59e0b">/docs</a></p>
+  <pre id="out">Connecting WebSocket...</pre>
+  <script>
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onmessage = (e) => {
+      document.getElementById("out").textContent = JSON.stringify(JSON.parse(e.data), null, 2);
+    };
+  </script>
+</body>
+</html>
