@@ -1,15 +1,555 @@
 <!DOCTYPE html>
-<html>
-<head><title>Klaxon Engine</title></head>
-<body style="background:#111;color:#eee;font-family:monospace;padding:2rem;">
-  <h2>KLAXON ENGINE ONLINE</h2>
-  <p>API Docs: <a href="/docs" style="color:#f59e0b">/docs</a></p>
-  <pre id="out">Connecting WebSocket...</pre>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KLAXON // Annunciator Panel</title>
+  <style>
+    :root {
+      --bg-chassis: #121316;
+      --bg-bezel: #1b1d22;
+      --border-bezel: #2c3038;
+      --tile-off-bg: #17191d;
+      --tile-off-text: #454a54;
+      --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg-chassis);
+      background-image: radial-gradient(circle at 50% 0%, #1e2128 0%, #0d0e11 100%);
+      color: #d8dee9;
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1.5rem;
+    }
+
+    /* --- Master Control Bezel --- */
+    .control-bar {
+      width: 100%;
+      max-width: 1200px;
+      background: var(--bg-bezel);
+      border: 2px solid var(--border-bezel);
+      border-radius: 6px;
+      padding: 0.85rem 1.25rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-title {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 1.25rem;
+      letter-spacing: 0.18em;
+      color: #eceff4;
+    }
+
+    .conn-badge {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 3px;
+      background: #2e1518;
+      color: #ff5555;
+      border: 1px solid #662229;
+      letter-spacing: 0.08em;
+    }
+
+    .conn-badge.online {
+      background: #132a1c;
+      color: #4ade80;
+      border-color: #22543d;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+
+    .hw-btn {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 0.55rem 0.95rem;
+      border-radius: 4px;
+      border: 1px solid #3b404b;
+      background: linear-gradient(180deg, #2b2f38 0%, #1f2229 100%);
+      color: #cfd6e3;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #0b0c0e, inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      transition: transform 0.06s, box-shadow 0.06s, border-color 0.15s;
+    }
+
+    .hw-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0b0c0e;
+    }
+
+    .hw-btn.armed {
+      background: linear-gradient(180deg, #1b3b28 0%, #12281b 100%);
+      border-color: #34d399;
+      color: #6ee7b7;
+      box-shadow: 0 3px 0 #0b0c0e, 0 0 12px rgba(52, 211, 153, 0.25);
+    }
+
+    .hw-btn.unarmed {
+      background: linear-gradient(180deg, #422a14 0%, #2b1a0b 100%);
+      border-color: #f59e0b;
+      color: #fcd34d;
+      animation: pulse-border 2s infinite;
+    }
+
+    .hw-btn.ack-active {
+      background: linear-gradient(180deg, #5c1919 0%, #3b0d0d 100%);
+      border-color: #ef4444;
+      color: #fca5a5;
+      box-shadow: 0 3px 0 #0b0c0e, 0 0 15px rgba(239, 68, 68, 0.4);
+    }
+
+    .hw-btn.edit-active {
+      background: linear-gradient(180deg, #1e3a5f 0%, #13253d 100%);
+      border-color: #38bdf8;
+      color: #7dd3fc;
+    }
+
+    /* --- Annunciator Matrix Chassis --- */
+    .panel-chassis {
+      width: 100%;
+      max-width: 1200px;
+      background: #0e1013;
+      border: 3px solid #262930;
+      border-radius: 8px;
+      padding: 1.25rem;
+      box-shadow: inset 0 0 25px rgba(0, 0, 0, 0.9), 0 15px 35px rgba(0, 0, 0, 0.7);
+      position: relative;
+    }
+
+    .tile-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 12px;
+    }
+
+    /* --- Individual Annunciator Lightbox Tile --- */
+    .tile {
+      position: relative;
+      height: 92px;
+      background: var(--tile-off-bg);
+      border: 2px solid #282c34;
+      border-radius: 4px;
+      padding: 0.65rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85), 0 2px 4px rgba(0, 0, 0, 0.5);
+      transition: background-color 0.12s, box-shadow 0.12s, border-color 0.12s;
+      overflow: hidden;
+    }
+
+    /* Subtle translucent plastic lens texture */
+    .tile::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0.18) 100%);
+      pointer-events: none;
+    }
+
+    /* Pushbutton variant styling */
+    .tile.type-button {
+      border-width: 3px;
+      border-style: outset;
+      border-color: #3e4451;
+      background: #1d2026;
+    }
+
+    .tile.type-button:active {
+      border-style: inset;
+      transform: scale(0.98);
+    }
+
+    .tile-label {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 0.95rem;
+      letter-spacing: 0.06em;
+      line-height: 1.2;
+      color: var(--tile-off-text);
+      z-index: 1;
+      word-break: break-word;
+    }
+
+    .tile-sublabel {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      margin-top: 0.35rem;
+      color: #363a42;
+      z-index: 1;
+    }
+
+    .tile-badge {
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.58rem;
+      color: #4c525e;
+      letter-spacing: 0.05em;
+    }
+
+    /* --- Illuminated Color Palettes --- */
+    .tile.lit-red {
+      background: radial-gradient(circle, #ff3b3b 0%, #b91c1c 85%);
+      border-color: #fca5a5;
+      box-shadow: 0 0 22px rgba(239, 68, 68, 0.75), inset 0 0 12px rgba(255, 255, 255, 0.4);
+    }
+    .tile.lit-red .tile-label { color: #ffffff; text-shadow: 0 0 6px rgba(0,0,0,0.8); }
+    .tile.lit-red .tile-sublabel { color: #fee2e2; }
+
+    .tile.lit-amber {
+      background: radial-gradient(circle, #fbbf24 0%, #b45309 85%);
+      border-color: #fde68a;
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.7), inset 0 0 12px rgba(255, 255, 255, 0.35);
+    }
+    .tile.lit-amber .tile-label { color: #1a1100; text-shadow: 0 1px 0 rgba(255,255,255,0.35); }
+    .tile.lit-amber .tile-sublabel { color: #451a03; font-weight: 700; }
+
+    .tile.lit-green {
+      background: radial-gradient(circle, #34d399 0%, #047857 85%);
+      border-color: #a7f3d0;
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.65), inset 0 0 12px rgba(255, 255, 255, 0.35);
+    }
+    .tile.lit-green .tile-label { color: #022c22; text-shadow: 0 1px 0 rgba(255,255,255,0.3); }
+    .tile.lit-green .tile-sublabel { color: #064e3b; font-weight: 700; }
+
+    .tile.lit-white {
+      background: radial-gradient(circle, #ffffff 0%, #cbd5e1 85%);
+      border-color: #ffffff;
+      box-shadow: 0 0 22px rgba(248, 250, 252, 0.75), inset 0 0 12px rgba(255, 255, 255, 0.5);
+    }
+    .tile.lit-white .tile-label { color: #0f172a; }
+    .tile.lit-white .tile-sublabel { color: #334155; font-weight: 700; }
+
+    .tile.lit-blue {
+      background: radial-gradient(circle, #38bdf8 0%, #0369a1 85%);
+      border-color: #bae6fd;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.7), inset 0 0 12px rgba(255, 255, 255, 0.4);
+    }
+    .tile.lit-blue .tile-label { color: #ffffff; text-shadow: 0 0 6px rgba(0,0,0,0.75); }
+    .tile.lit-blue .tile-sublabel { color: #e0f2fe; }
+
+    /* --- ISA-18.1 Flash Animations --- */
+    @keyframes flash-fast {
+      0%, 49% { opacity: 1; filter: brightness(1.15); }
+      50%, 100% { opacity: 0.22; filter: brightness(0.4); }
+    }
+
+    @keyframes flash-slow {
+      0%, 49% { opacity: 0.95; }
+      50%, 100% { opacity: 0.25; }
+    }
+
+    @keyframes pulse-border {
+      0%, 100% { box-shadow: 0 3px 0 #0b0c0e, 0 0 4px rgba(245, 158, 11, 0.2); }
+      50% { box-shadow: 0 3px 0 #0b0c0e, 0 0 14px rgba(245, 158, 11, 0.6); }
+    }
+
+    .state-ALARM_UNACK {
+      animation: flash-fast 0.4s infinite;
+    }
+
+    .state-RINGBACK {
+      animation: flash-slow 1.2s infinite;
+    }
+
+    /* --- Edit Mode Styling --- */
+    .edit-mode .tile {
+      border-style: dashed;
+      border-color: #38bdf8;
+    }
+
+    .add-tile-card {
+      height: 92px;
+      border: 2px dashed #3b4252;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: #81a1c1;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .add-tile-card:hover {
+      border-color: #38bdf8;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.05);
+    }
+
+    /* --- Configuration Modal --- */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 1rem;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #1b1e24;
+      border: 1px solid #3b4252;
+      border-radius: 6px;
+      width: 100%;
+      max-width: 500px;
+      padding: 1.5rem;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+    }
+
+    .modal h3 {
+      margin: 0 0 1rem 0;
+      font-family: var(--font-mono);
+      letter-spacing: 0.08em;
+      color: #eceff4;
+      border-bottom: 1px solid #2e3440;
+      padding-bottom: 0.6rem;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .form-group.full {
+      grid-column: span 2;
+    }
+
+    label {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: #9aa5b1;
+      text-transform: uppercase;
+    }
+
+    input, select {
+      background: #111317;
+      border: 1px solid #3b4252;
+      border-radius: 4px;
+      padding: 0.5rem 0.65rem;
+      color: #eceff4;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: #38bdf8;
+    }
+
+    .webhook-hint {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      background: #111317;
+      padding: 0.5rem;
+      border-radius: 4px;
+      color: #88c0d0;
+      word-break: break-all;
+    }
+
+    .modal-actions {
+      margin-top: 1.25rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .btn-danger {
+      background: #4c1d1d;
+      border-color: #991b1b;
+      color: #fca5a5;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bezel Controls -->
+  <div class="control-bar">
+    <div class="brand">
+      <div class="brand-title">KLAXON</div>
+      <div id="conn-badge" class="conn-badge">OFFLINE</div>
+    </div>
+
+    <div class="controls">
+      <button id="btn-arm" class="hw-btn unarmed" onclick="toggleAudioArm()">ARM AUDIO</button>
+      <button id="btn-ack" class="hw-btn" onclick="acknowledgeAll()">ACK / SILENCE</button>
+      <button id="btn-test" class="hw-btn"
+              onmousedown="triggerLampTest(true)"
+              onmouseup="triggerLampTest(false)"
+              onmouseleave="triggerLampTest(false)">LAMP TEST</button>
+      <button id="btn-edit" class="hw-btn" onclick="toggleEditMode()">EDIT PANEL</button>
+    </div>
+  </div>
+
+  <!-- Main Annunciator Grid -->
+  <div id="panel-chassis" class="panel-chassis">
+    <div id="tile-grid" class="tile-grid"></div>
+  </div>
+
+  <!-- Tile Configuration Modal -->
+  <div id="modal-backdrop" class="modal-backdrop">
+    <div class="modal">
+      <h3 id="modal-title">CONFIGURE TILE</h3>
+      <form id="tile-form" onsubmit="saveTile(event)">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Tile ID (Slug)</label>
+            <input type="text" id="f-id" required placeholder="e.g. server-plex" />
+          </div>
+          <div class="form-group">
+            <label>Grid Position</label>
+            <input type="number" id="f-position" value="0" min="0" />
+          </div>
+
+          <div class="form-group">
+            <label>Main Legend</label>
+            <input type="text" id="f-label" required placeholder="PLEX MEDIA" maxlength="22" />
+          </div>
+          <div class="form-group">
+            <label>Sub-Legend</label>
+            <input type="text" id="f-sublabel" placeholder="PORT 32400" maxlength="24" />
+          </div>
+
+          <div class="form-group">
+            <label>Tile Type</label>
+            <select id="f-tile-type">
+              <option value="indicator">Indicator Light</option>
+              <option value="button">Momentary Pushbutton</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Lens Color</label>
+            <select id="f-color">
+              <option value="red">Red (Critical / Warning)</option>
+              <option value="amber">Amber (Caution)</option>
+              <option value="white">White (Status / Info)</option>
+              <option value="green">Green (Ready / Active)</option>
+              <option value="blue">Blue (Advisory)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Alarm Sound Profile</label>
+            <div style="display:flex; gap:4px;">
+              <select id="f-sound" style="flex:1;">
+                <option value="klaxon">Classic Klaxon Horn</option>
+                <option value="caution">Master Caution Chime</option>
+                <option value="pulse">Industrial Pulse</option>
+                <option value="chime">Soft Single Chime</option>
+                <option value="none">Silent (Visual Only)</option>
+              </select>
+              <button type="button" class="hw-btn" style="padding:0.4rem 0.6rem;" onclick="previewFormSound()">▶</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Input / Action Source</label>
+            <select id="f-source-type" onchange="updateSourceHelp()">
+              <option value="webhook">Incoming Webhook (HA/API)</option>
+              <option value="ping">ICMP Ping Monitor</option>
+              <option value="tcp">TCP Port Monitor</option>
+              <option value="http">HTTP Status Monitor</option>
+              <option value="action">Outbound Button Webhook</option>
+            </select>
+          </div>
+
+          <div class="form-group full" id="target-group">
+            <label id="f-target-label">Target (IP / Host:Port / URL)</label>
+            <input type="text" id="f-source-target" placeholder="192.168.1.50 or http://..." />
+          </div>
+
+          <div class="form-group">
+            <label>Poll Interval (sec)</label>
+            <input type="number" id="f-interval" value="15" min="5" />
+          </div>
+          <div class="form-group">
+            <label>Fail Threshold (checks)</label>
+            <input type="number" id="f-threshold" value="2" min="1" />
+          </div>
+
+          <div class="form-group full">
+            <label>Webhook Endpoint</label>
+            <div class="webhook-hint" id="webhook-url-preview">POST /api/hooks/...</div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="btn-delete" class="hw-btn btn-danger" onclick="deleteCurrentTile()">DELETE</button>
+          <div style="display:flex; gap:0.5rem;">
+            <button type="button" class="hw-btn" onclick="closeModal()">CANCEL</button>
+            <button type="submit" class="hw-btn armed">SAVE TILE</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
-    const ws = new WebSocket(`ws://${location.host}/ws`);
-    ws.onmessage = (e) => {
-      document.getElementById("out").textContent = JSON.stringify(JSON.parse(e.data), null, 2);
-    };
-  </script>
-</body>
-</html>
+    /* Audio Engine */
+    class KlaxonAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.armed = false;
+        this.activeNodes = [];
+        this.loopTimer = null;
+        this.currentProfile = null;
+      }
+
+      arm() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
