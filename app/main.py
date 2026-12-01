@@ -1,15 +1,21 @@
 import asyncio
+import json
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Any, Optional
 import aiosqlite
 import httpx
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+import yaml
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from database import DB_PATH, init_db, get_all_tiles, get_tile
+from database import (
+    DB_PATH, init_db, get_kv, set_kv,
+    get_all_widgets, get_widget, BUILTIN_TEMPLATES
+)
 from monitor import monitor_loop
+from rules import evaluate_rule, extract_path, apply_state_transition
 
 class ConnectionManager:
     def __init__(self):
@@ -23,9 +29,13 @@ class ConnectionManager:
         if ws in self.active:
             self.active.remove(ws)
 
-    async def broadcast_state(self):
-        tiles = await get_all_tiles()
-        payload = {"type": "STATE_SYNC", "tiles": tiles}
+    async def broadcast_full_state(self):
+        payload = {
+            "type": "FULL_SYNC",
+            "settings": await get_kv("panel_settings", {}),
+            "sounds": await get_kv("sound_profiles", {}),
+            "widgets": await get_all_widgets()
+        }
         for ws in list(self.active):
             try:
                 await ws.send_json(payload)
@@ -37,36 +47,56 @@ manager = ConnectionManager()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
-    task = asyncio.create_task(monitor_loop(manager.broadcast_state))
+    task = asyncio.create_task(monitor_loop(manager.broadcast_full_state))
     yield
     task.cancel()
 
-app = FastAPI(title="Klaxon Annunciator Engine", lifespan=lifespan)
+app = FastAPI(title="Klaxon Programmable Annunciator Engine", lifespan=lifespan)
 
-# --- Schemas ---
-class TileCreate(BaseModel):
+# --- Pydantic Models ---
+class WidgetSchema(BaseModel):
     id: str
-    position: int = 0
+    row: int = 0
+    col: int = 0
+    row_span: int = 1
+    col_span: int = 1
+    widget_type: str = "light"  # light | button | guarded_switch | readout | spacer
     label: str
     sublabel: str = ""
-    tile_type: str = "indicator"
     color: str = "amber"
     sound_profile: str = "klaxon"
     source_type: str = "webhook"
-    source_target: str = ""
-    poll_interval: int = 15
-    fail_threshold: int = 2
+    source_config: dict[str, Any] = Field(default_factory=dict)
+    rules: dict[str, Any] = Field(default_factory=dict)
+    actions: dict[str, Any] = Field(default_factory=dict)
 
-class WebhookPayload(BaseModel):
-    state: str  # "ALARM" | "NORMAL" | "TRIGGER"
-    sublabel: Optional[str] = None
+class PanelSettingsSchema(BaseModel):
+    title: str = "KLAXON ANNUNCIATOR"
+    cols: int = 4
+    rows: int = 4
+    theme: str = "aerospace-dark"
+    dimmer: int = 100
+
+class RawConfigPayload(BaseModel):
+    format: str = "yaml"  # yaml | json
+    content: str
+
+class TemplateInstantiateRequest(BaseModel):
+    id: str
+    row: int = 0
+    col: int = 0
+    overrides: dict[str, Any] = Field(default_factory=dict)
 
 # --- WebSocket Stream ---
 @app.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket):
     await manager.connect(ws)
-    tiles = await get_all_tiles()
-    await ws.send_json({"type": "STATE_SYNC", "tiles": tiles})
+    await ws.send_json({
+        "type": "FULL_SYNC",
+        "settings": await get_kv("panel_settings", {}),
+        "sounds": await get_kv("sound_profiles", {}),
+        "widgets": await get_all_widgets()
+    })
     try:
         while True:
             msg = await ws.receive_json()
@@ -76,116 +106,234 @@ async def websocket_endpoint(ws: WebSocket):
     except WebSocketDisconnect:
         manager.disconnect(ws)
 
-# --- Panel Builder CRUD ---
-@app.get("/api/tiles")
-async def list_tiles():
-    return await get_all_tiles()
+# --- Panel Settings & Custom Sound Profiles ---
+@app.get("/api/panel")
+async def get_panel():
+    return {
+        "settings": await get_kv("panel_settings", {}),
+        "sounds": await get_kv("sound_profiles", {}),
+        "widgets": await get_all_widgets()
+    }
 
-@app.post("/api/tiles")
-async def create_or_update_tile(tile: TileCreate):
+@app.put("/api/panel/settings")
+async def update_panel_settings(settings: PanelSettingsSchema):
+    await set_kv("panel_settings", settings.model_dump())
+    await manager.broadcast_full_state()
+    return {"status": "ok"}
+
+@app.put("/api/panel/sounds")
+async def update_sound_profiles(sounds: dict[str, Any]):
+    await set_kv("sound_profiles", sounds)
+    await manager.broadcast_full_state()
+    return {"status": "ok"}
+
+# --- Raw YAML / JSON Editor Endpoints (HASS-style Text vs Visual Sync) ---
+@app.get("/api/config/raw")
+async def export_raw_config(format: str = "yaml"):
+    widgets = await get_all_widgets()
+    # Strip runtime-only fields for clean declarative config
+    clean_widgets = []
+    for w in widgets:
+        w_copy = {k: v for k, v in w.items() if k not in ("state", "current_value", "switch_on", "fail_count", "last_updated")}
+        clean_widgets.append(w_copy)
+
+    doc = {
+        "settings": await get_kv("panel_settings", {}),
+        "sounds": await get_kv("sound_profiles", {}),
+        "widgets": clean_widgets
+    }
+    if format.lower() == "json":
+        return Response(content=json.dumps(doc, indent=2), media_type="application/json")
+    return Response(content=yaml.safe_dump(doc, sort_keys=False), media_type="text/yaml")
+
+@app.put("/api/config/raw")
+async def import_raw_config(payload: RawConfigPayload):
+    try:
+        if payload.format.lower() == "json":
+            doc = json.loads(payload.content)
+        else:
+            doc = yaml.safe_load(payload.content)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Parse error: {e}")
+
+    if not isinstance(doc, dict):
+        raise HTTPException(status_code=400, detail="Root config must be an object/mapping")
+
+    if "settings" in doc:
+        await set_kv("panel_settings", doc["settings"])
+    if "sounds" in doc:
+        await set_kv("sound_profiles", doc["sounds"])
+
+    if "widgets" in doc and isinstance(doc["widgets"], list):
+        async with aiosqlite.connect(DB_PATH) as db:
+            keep_ids = []
+            for idx, item in enumerate(doc["widgets"]):
+                w = WidgetSchema(**item)
+                keep_ids.append(w.id)
+                await db.execute("""
+                    INSERT INTO widgets (id, row, col, row_span, col_span, widget_type, label, sublabel, color, sound_profile, source_type, source_config_json, rules_json, actions_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        row=excluded.row, col=excluded.col, row_span=excluded.row_span, col_span=excluded.col_span,
+                        widget_type=excluded.widget_type, label=excluded.label, sublabel=excluded.sublabel,
+                        color=excluded.color, sound_profile=excluded.sound_profile, source_type=excluded.source_type,
+                        source_config_json=excluded.source_config_json, rules_json=excluded.rules_json, actions_json=excluded.actions_json
+                """, (
+                    w.id, w.row, w.col, w.row_span, w.col_span, w.widget_type,
+                    w.label.upper(), w.sublabel.upper(), w.color, w.sound_profile,
+                    w.source_type, json.dumps(w.source_config), json.dumps(w.rules), json.dumps(w.actions)
+                ))
+            # Remove widgets deleted in text editor
+            if keep_ids:
+                placeholders = ",".join("?" * len(keep_ids))
+                await db.execute(f"DELETE FROM widgets WHERE id NOT IN ({placeholders})", keep_ids)
+            else:
+                await db.execute("DELETE FROM widgets")
+            await db.commit()
+
+    await manager.broadcast_full_state()
+    return {"status": "imported"}
+
+# --- Templates Library ---
+@app.get("/api/templates")
+async def list_templates():
+    return BUILTIN_TEMPLATES
+
+@app.post("/api/templates/{template_id}/instantiate")
+async def instantiate_template(template_id: str, req: TemplateInstantiateRequest):
+    tpl = next((t for t in BUILTIN_TEMPLATES if t["template_id"] == template_id), None)
+    if not tpl:
+        raise HTTPException(status_code=404, detail="Template not found")
+
+    merged = {**tpl["widget"], **req.overrides, "id": req.id, "row": req.row, "col": req.col}
+    w = WidgetSchema(**merged)
+    return await upsert_widget(w)
+
+# --- Widget CRUD ---
+@app.post("/api/widgets")
+async def upsert_widget(w: WidgetSchema):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""
-            INSERT INTO tiles (id, position, label, sublabel, tile_type, color, sound_profile, source_type, source_target, poll_interval, fail_threshold)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO widgets (id, row, col, row_span, col_span, widget_type, label, sublabel, color, sound_profile, source_type, source_config_json, rules_json, actions_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
-                position=excluded.position,
-                label=excluded.label,
-                sublabel=excluded.sublabel,
-                tile_type=excluded.tile_type,
-                color=excluded.color,
-                sound_profile=excluded.sound_profile,
-                source_type=excluded.source_type,
-                source_target=excluded.source_target,
-                poll_interval=excluded.poll_interval,
-                fail_threshold=excluded.fail_threshold
+                row=excluded.row, col=excluded.col, row_span=excluded.row_span, col_span=excluded.col_span,
+                widget_type=excluded.widget_type, label=excluded.label, sublabel=excluded.sublabel,
+                color=excluded.color, sound_profile=excluded.sound_profile, source_type=excluded.source_type,
+                source_config_json=excluded.source_config_json, rules_json=excluded.rules_json, actions_json=excluded.actions_json
         """, (
-            tile.id, tile.position, tile.label.upper(), tile.sublabel.upper(),
-            tile.tile_type, tile.color, tile.sound_profile,
-            tile.source_type, tile.source_target, tile.poll_interval, tile.fail_threshold
+            w.id, w.row, w.col, w.row_span, w.col_span, w.widget_type,
+            w.label.upper(), w.sublabel.upper(), w.color, w.sound_profile,
+            w.source_type, json.dumps(w.source_config), json.dumps(w.rules), json.dumps(w.actions)
         ))
         await db.commit()
-    await manager.broadcast_state()
-    return {"status": "ok", "id": tile.id}
+    await manager.broadcast_full_state()
+    return {"status": "ok", "id": w.id}
 
-@app.delete("/api/tiles/{tile_id}")
-async def delete_tile(tile_id: str):
+@app.delete("/api/widgets/{widget_id}")
+async def delete_widget(widget_id: str):
     async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("DELETE FROM tiles WHERE id = ?", (tile_id,))
+        await db.execute("DELETE FROM widgets WHERE id = ?", (widget_id,))
         await db.commit()
-    await manager.broadcast_state()
+    await manager.broadcast_full_state()
     return {"status": "deleted"}
 
-# --- External Webhook Receiver (Home Assistant / Scripts) ---
-@app.post("/api/hooks/{tile_id}")
-async def receive_webhook(tile_id: str, payload: WebhookPayload):
-    tile = await get_tile(tile_id)
-    if not tile:
-        raise HTTPException(status_code=404, detail="Tile not found")
+# --- Universal Webhook Receiver (Accepts ANY JSON Payload) ---
+@app.post("/api/hooks/{widget_id}")
+async def receive_universal_webhook(widget_id: str, request: Request, dry_run: bool = False):
+    w = await get_widget(widget_id)
+    if not w:
+        raise HTTPException(status_code=404, detail="Widget not found")
 
-    incoming = payload.state.upper()
-    current = tile["state"]
-    new_state = current
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
 
-    if incoming in ("ALARM", "ON", "OPEN", "TRIGGER", "PROBLEM"):
-        if current in ("NORMAL", "RINGBACK"):
-            new_state = "ALARM_UNACK"
-    elif incoming in ("NORMAL", "OFF", "CLOSED", "OK", "RESOLVED"):
-        if current == "ALARM_UNACK":
-            new_state = "RINGBACK"
-        elif current == "ALARM_ACK":
-            new_state = "NORMAL"
+    rules = w.get("rules", {})
+    alarm_rule = rules.get("alarm_when", {"path": "state", "op": "truthy"})
+    is_alarm = evaluate_rule(body, alarm_rule)
+    new_state = apply_state_transition(w["state"], is_alarm)
 
-    sublabel = payload.sublabel.upper() if payload.sublabel is not None else tile["sublabel"]
+    new_val = w["current_value"]
+    if rules.get("value_path"):
+        extracted = extract_path(body, rules["value_path"])
+        if extracted is not None:
+            new_val = str(extracted)
+
+    if dry_run:
+        return {
+            "dry_run": True,
+            "matched_alarm": is_alarm,
+            "resulting_state": new_state,
+            "extracted_value": new_val
+        }
 
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
-            "UPDATE tiles SET state = ?, sublabel = ?, last_updated = CURRENT_TIMESTAMP WHERE id = ?",
-            (new_state, sublabel, tile_id)
+            "UPDATE widgets SET state = ?, current_value = ?, last_updated = CURRENT_TIMESTAMP WHERE id = ?",
+            (new_state, new_val, widget_id)
         )
         await db.commit()
 
-    await manager.broadcast_state()
-    return {"tile_id": tile_id, "state": new_state}
+    await manager.broadcast_full_state()
+    return {"widget_id": widget_id, "state": new_state, "value": new_val}
 
-# --- Annunciator Control Actions (Acknowledge / Button Press) ---
+# --- Operator Actions (Acknowledge / Button Press / Switch Toggle) ---
 @app.post("/api/acknowledge")
 async def acknowledge_all():
     async with aiosqlite.connect(DB_PATH) as db:
-        # Unacknowledged active alarms become acknowledged (steady light, silence audio)
-        await db.execute("UPDATE tiles SET state = 'ALARM_ACK' WHERE state = 'ALARM_UNACK'")
-        # Ringback alarms clear back to normal
-        await db.execute("UPDATE tiles SET state = 'NORMAL' WHERE state = 'RINGBACK'")
+        await db.execute("UPDATE widgets SET state = 'ALARM_ACK' WHERE state = 'ALARM_UNACK'")
+        await db.execute("UPDATE widgets SET state = 'NORMAL' WHERE state = 'RINGBACK'")
         await db.commit()
-    await manager.broadcast_state()
+    await manager.broadcast_full_state()
     return {"status": "acknowledged"}
 
-@app.post("/api/tiles/{tile_id}/press")
-async def press_tile_button(tile_id: str):
-    tile = await get_tile(tile_id)
-    if not tile:
-        raise HTTPException(status_code=404, detail="Tile not found")
+@app.post("/api/widgets/{widget_id}/interact")
+async def interact_widget(widget_id: str):
+    w = await get_widget(widget_id)
+    if not w:
+        raise HTTPException(status_code=404, detail="Widget not found")
 
-    # If configured as an outgoing action button, POST to target URL (e.g. Home Assistant webhook)
-    if tile["tile_type"] == "button" and tile["source_target"].startswith("http"):
-        try:
+    wtype = w["widget_type"]
+    actions = w.get("actions", {})
+
+    # 1. Momentary Button -> fires outbound HTTP action
+    if wtype == "button":
+        url = actions.get("url")
+        if url:
+            method = actions.get("method", "POST").upper()
+            payload = actions.get("payload", {"widget_id": widget_id, "event": "PRESS"})
             async with httpx.AsyncClient(timeout=5.0, verify=False) as client:
-                await client.post(tile["source_target"], json={"tile_id": tile_id, "action": "PRESS"})
-        except Exception as e:
-            raise HTTPException(status_code=502, detail=f"Outbound webhook failed: {e}")
-        return {"status": "triggered", "target": tile["source_target"]}
+                await client.request(method, url, json=payload, headers=actions.get("headers"))
+        return {"status": "pressed", "widget_id": widget_id}
 
-    # Otherwise, clicking an indicator tile acknowledges that specific tile
-    new_state = tile["state"]
-    if tile["state"] == "ALARM_UNACK":
+    # 2. Guarded Switch -> toggles ON/OFF and fires respective outbound webhook
+    if wtype == "guarded_switch":
+        new_switch = not w["switch_on"]
+        url = actions.get("on_url") if new_switch else actions.get("off_url")
+        if url:
+            method = actions.get("method", "POST").upper()
+            async with httpx.AsyncClient(timeout=5.0, verify=False) as client:
+                await client.request(method, url, json={"widget_id": widget_id, "state": "ON" if new_switch else "OFF"})
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE widgets SET switch_on = ?, last_updated = CURRENT_TIMESTAMP WHERE id = ?", (int(new_switch), widget_id))
+            await db.commit()
+        await manager.broadcast_full_state()
+        return {"status": "toggled", "switch_on": new_switch}
+
+    # 3. Light / Readout -> single-tile acknowledge
+    new_state = w["state"]
+    if w["state"] == "ALARM_UNACK":
         new_state = "ALARM_ACK"
-    elif tile["state"] == "RINGBACK":
+    elif w["state"] == "RINGBACK":
         new_state = "NORMAL"
 
     async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("UPDATE tiles SET state = ? WHERE id = ?", (new_state, tile_id))
+        await db.execute("UPDATE widgets SET state = ? WHERE id = ?", (new_state, widget_id))
         await db.commit()
-    await manager.broadcast_state()
-    return {"status": "updated", "state": new_state}
+    await manager.broadcast_full_state()
+    return {"status": "acknowledged", "state": new_state}
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
