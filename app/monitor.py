@@ -2,92 +2,106 @@ import asyncio
 import time
 import httpx
 import aiosqlite
-from database import DB_PATH, get_all_tiles
+from database import DB_PATH, get_all_widgets
+from rules import evaluate_rule, extract_path, apply_state_transition
 
-async def check_icmp(host: str) -> bool:
+async def check_icmp(host: str) -> dict:
     proc = await asyncio.create_subprocess_exec(
         "ping", "-c", "1", "-W", "2", host,
         stdout=asyncio.subprocess.DEVNULL,
         stderr=asyncio.subprocess.DEVNULL
     )
-    return (await proc.wait()) == 0
+    ok = (await proc.wait()) == 0
+    return {"healthy": ok, "target": host}
 
-async def check_tcp(target: str) -> bool:
+async def check_tcp(target: str) -> dict:
     try:
         host, port = target.split(":")
         conn = asyncio.open_connection(host, int(port))
-        reader, writer = await asyncio.wait_for(conn, timeout=3.0)
+        _, writer = await asyncio.wait_for(conn, timeout=3.0)
         writer.close()
         await writer.wait_closed()
-        return True
+        return {"healthy": True, "target": target}
     except Exception:
-        return False
+        return {"healthy": False, "target": target}
 
-async def check_http(url: str) -> bool:
+async def check_http(url: str, parse_json: bool = False) -> dict:
     try:
         async with httpx.AsyncClient(timeout=4.0, verify=False) as client:
             resp = await client.get(url)
-            return resp.status_code < 400
-    except Exception:
-        return False
+            healthy = resp.status_code < 400
+            data = resp.json() if (parse_json and healthy) else {}
+            if isinstance(data, dict):
+                return {"healthy": healthy, "status_code": resp.status_code, **data}
+            return {"healthy": healthy, "status_code": resp.status_code, "data": data}
+    except Exception as e:
+        return {"healthy": False, "error": str(e)}
 
-async def evaluate_tile_health(tile: dict, is_healthy: bool, broadcast_callback):
-    tile_id = tile["id"]
-    current_state = tile["state"]
-    fail_count = tile["fail_count"]
-    threshold = tile["fail_threshold"]
+async def process_widget_poll(widget: dict, payload: dict, broadcast_callback):
+    cfg = widget.get("source_config", {})
+    rules = widget.get("rules", {})
+    threshold = int(cfg.get("fail_threshold", 1))
+    fail_count = widget["fail_count"]
+    current_state = widget["state"]
 
-    new_state = current_state
-    new_fail_count = fail_count
+    # Determine if condition indicates an alarm
+    alarm_rule = rules.get("alarm_when", {"path": "healthy", "op": "==", "value": False})
+    condition_triggered = evaluate_rule(payload, alarm_rule)
 
-    if not is_healthy:
-        new_fail_count += 1
-        if new_fail_count >= threshold and current_state in ("NORMAL", "RINGBACK"):
-            new_state = "ALARM_UNACK"
+    if condition_triggered:
+        fail_count += 1
+        is_alarm = fail_count >= threshold
     else:
-        new_fail_count = 0
-        if current_state == "ALARM_UNACK":
-            # Fault cleared before user acknowledged -> Ringback slow flash
-            new_state = "RINGBACK"
-        elif current_state == "ALARM_ACK":
-            # Fault cleared after acknowledgment -> Return to normal
-            new_state = "NORMAL"
+        fail_count = 0
+        is_alarm = False
 
-    if new_state != current_state or new_fail_count != fail_count:
+    new_state = apply_state_transition(current_state, is_alarm)
+
+    # Extract optional live readout value
+    new_val = widget["current_value"]
+    if rules.get("value_path"):
+        extracted = extract_path(payload, rules["value_path"])
+        if extracted is not None:
+            new_val = str(extracted)
+
+    if new_state != current_state or fail_count != widget["fail_count"] or new_val != widget["current_value"]:
         async with aiosqlite.connect(DB_PATH) as db:
             await db.execute(
-                "UPDATE tiles SET state = ?, fail_count = ?, last_updated = CURRENT_TIMESTAMP WHERE id = ?",
-                (new_state, new_fail_count, tile_id)
+                "UPDATE widgets SET state = ?, fail_count = ?, current_value = ?, last_updated = CURRENT_TIMESTAMP WHERE id = ?",
+                (new_state, fail_count, new_val, widget["id"])
             )
             await db.commit()
-        if new_state != current_state:
+        if new_state != current_state or new_val != widget["current_value"]:
             await broadcast_callback()
 
 async def monitor_loop(broadcast_callback):
     last_checked = {}
     while True:
         try:
-            tiles = await get_all_tiles()
+            widgets = await get_all_widgets()
             now = time.monotonic()
-            for tile in tiles:
-                stype = tile["source_type"]
-                target = tile["source_target"].strip()
-                if stype not in ("ping", "tcp", "http") or not target:
+            for w in widgets:
+                stype = w["source_type"]
+                cfg = w.get("source_config", {})
+                target = str(cfg.get("target", "")).strip()
+                if stype not in ("ping", "tcp", "http_status", "http_json") or not target:
                     continue
 
-                interval = max(5, tile["poll_interval"])
-                if now - last_checked.get(tile["id"], 0) < interval:
+                interval = max(5, int(cfg.get("interval", 15)))
+                if now - last_checked.get(w["id"], 0) < interval:
                     continue
 
-                last_checked[tile["id"]] = now
+                last_checked[w["id"]] = now
                 if stype == "ping":
-                    healthy = await check_icmp(target)
+                    payload = await check_icmp(target)
                 elif stype == "tcp":
-                    healthy = await check_tcp(target)
+                    payload = await check_tcp(target)
+                elif stype == "http_status":
+                    payload = await check_http(target, parse_json=False)
                 else:
-                    healthy = await check_http(target)
+                    payload = await check_http(target, parse_json=True)
 
-                await evaluate_tile_health(tile, healthy, broadcast_callback)
+                await process_widget_poll(w, payload, broadcast_callback)
         except Exception as e:
             print(f"[Monitor Error] {e}")
 
