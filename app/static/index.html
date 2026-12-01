@@ -14,6 +14,7 @@
       --cols: 4;
       --rows: 4;
       --mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
     * { box-sizing: border-box; user-select: none; }
@@ -21,11 +22,12 @@
     html, body {
       margin: 0;
       width: 100vw;
-      height: 100vh;
+      height: 100dvh;
       background: var(--bg);
       color: #d8dee9;
       font-family: var(--mono);
       overflow: hidden;
+      touch-action: manipulation;
     }
 
     /* Full-bleed annunciator matrix */
@@ -40,7 +42,6 @@
       filter: brightness(var(--dimmer));
     }
 
-    /* Empty grid slots (visible only when unlocked with 'l') */
     .grid-slot {
       background: transparent;
       border-radius: 2px;
@@ -72,7 +73,6 @@
       transition: background 0.1s, box-shadow 0.1s, transform 0.06s;
       z-index: 2;
     }
-
     .tile:active { transform: scale(0.99); }
 
     body.unlocked .tile {
@@ -106,7 +106,6 @@
       z-index: 2;
     }
 
-    /* Guarded Switch Visual */
     .guard-cover {
       position: absolute;
       inset: 4px;
@@ -127,7 +126,7 @@
       opacity: 0.35;
     }
 
-    /* Lit States */
+    /* Lit Palettes */
     .lit-red {
       background: radial-gradient(circle, #ff3b3b 0%, #991b1b 90%);
       box-shadow: 0 0 28px rgba(239, 68, 68, 0.65), inset 0 0 14px rgba(255, 255, 255, 0.3);
@@ -163,31 +162,25 @@
     .lit-blue .tile-label, .lit-blue .tile-readout { color: #fff; }
     .lit-blue .tile-sub { color: #e0f2fe; }
 
-    /* ISA-18.1 Flash Cadence */
-    @keyframes flash-fast {
-      0%, 49% { opacity: 1; }
-      50%, 100% { opacity: 0.2; }
-    }
-    @keyframes flash-slow {
-      0%, 49% { opacity: 0.95; }
-      50%, 100% { opacity: 0.25; }
-    }
+    @keyframes flash-fast { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.2; } }
+    @keyframes flash-slow { 0%, 49% { opacity: 0.95; } 50%, 100% { opacity: 0.25; } }
     .state-ALARM_UNACK { animation: flash-fast 0.4s infinite; }
     .state-RINGBACK { animation: flash-slow 1.2s infinite; }
 
-    /* Micro status whisper (top-right corner, barely visible) */
     #whisper {
       position: fixed;
-      bottom: 6px;
-      right: 10px;
-      font-size: 0.65rem;
-      letter-spacing: 0.12em;
-      color: rgba(255, 255, 255, 0.22);
+      bottom: 8px;
+      right: 12px;
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      color: rgba(255, 255, 255, 0.35);
       pointer-events: none;
       z-index: 20;
     }
 
-    /* Minimal Modals (Only appear on 'n', 'o', or clicking tile when unlocked) */
+    /* ========================================================================
+       MODALS & BUILDERS
+       ======================================================================== */
     .overlay {
       position: fixed;
       inset: 0;
@@ -201,16 +194,18 @@
     .overlay.open { display: flex; }
 
     .dialog {
-      background: #111318;
-      border: 1px solid #262a34;
+      background: #12141a;
+      border: 1px solid #262b36;
+      border-radius: 6px;
       width: 100%;
       max-width: 620px;
-      max-height: 90vh;
+      max-height: 92dvh;
       overflow-y: auto;
       padding: 1.25rem;
       display: flex;
       flex-direction: column;
-      gap: 0.85rem;
+      gap: 0.9rem;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
     }
 
     .dialog-head {
@@ -222,71 +217,212 @@
       color: #94a3b8;
     }
 
-    .tabs {
-      display: flex;
-      gap: 4px;
-    }
+    .tabs { display: flex; gap: 4px; }
 
-    .tab-btn, .btn {
-      background: #191c24;
-      border: 1px solid #2c313d;
+    .btn {
+      background: #1a1e26;
+      border: 1px solid #2e3442;
+      border-radius: 4px;
       color: #cbd5e1;
       font-family: var(--mono);
       font-size: 0.72rem;
-      padding: 0.4rem 0.7rem;
+      padding: 0.42rem 0.72rem;
       cursor: pointer;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
+      transition: border-color 0.12s, background 0.12s;
+      white-space: nowrap;
     }
-    .tab-btn.active, .btn-primary {
-      background: #1e293b;
+    .btn:hover { border-color: #475569; }
+    .btn.active, .btn-primary {
+      background: #172536;
       border-color: #38bdf8;
       color: #38bdf8;
     }
-    .btn-danger {
-      border-color: #7f1d1d;
-      color: #f87171;
+    .btn-danger { border-color: #7f1d1d; color: #f87171; }
+
+    .preview-stage {
+      background: #090a0d;
+      border: 1px solid #1e222b;
+      border-radius: 4px;
+      padding: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .preview-tile-box {
+      width: 185px;
+      height: 84px;
+      flex-shrink: 0;
+    }
+    .preview-tile-box .tile { width: 100%; height: 100%; }
+    .preview-tile-box .tile-label { font-size: 0.95rem; }
+    .preview-tile-box .tile-readout { font-size: 1.4rem; }
+    .preview-tile-box .tile-sub { font-size: 0.65rem; }
+
+    .section-label {
+      font-family: var(--sans);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #7c8798;
+      margin-bottom: 0.3rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .val-badge {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: #38bdf8;
+      font-weight: 700;
     }
 
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.65rem;
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill {
+      background: #181b22;
+      border: 1px solid #2a303c;
+      border-radius: 4px;
+      padding: 0.35rem 0.65rem;
+      font-family: var(--sans);
+      font-size: 0.75rem;
+      color: #cbd5e1;
+      cursor: pointer;
     }
+    .pill:hover { border-color: #38bdf8; color: #fff; }
+    .pill.selected { background: #172536; border-color: #38bdf8; color: #38bdf8; font-weight: 600; }
+
+    .swatch-row { display: flex; gap: 8px; align-items: center; }
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      opacity: 0.65;
+      transition: transform 0.1s, opacity 0.1s;
+    }
+    .swatch:hover { opacity: 0.95; }
+    .swatch.selected { opacity: 1; border-color: #ffffff; transform: scale(1.08); }
+    .swatch[data-c="red"] { background: #ef4444; }
+    .swatch[data-c="amber"] { background: #f59e0b; }
+    .swatch[data-c="white"] { background: #e2e8f0; }
+    .swatch[data-c="green"] { background: #10b981; }
+    .swatch[data-c="blue"] { background: #38bdf8; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
     .span-2 { grid-column: span 2; }
 
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-    .field label {
-      font-size: 0.65rem;
-      color: #64748b;
-      letter-spacing: 0.08em;
-    }
-    input, select, textarea {
+    input[type="text"], input[type="number"], input:not([type]), select, textarea {
       background: #090a0d;
-      border: 1px solid #242832;
+      border: 1px solid #252a36;
+      border-radius: 4px;
       color: #e2e8f0;
       font-family: var(--mono);
       font-size: 0.78rem;
       padding: 0.45rem 0.55rem;
       width: 100%;
     }
-    textarea {
-      min-height: 220px;
-      resize: vertical;
-      line-height: 1.4;
-    }
     input:focus, select:focus, textarea:focus {
       outline: none;
       border-color: #38bdf8;
     }
+    textarea { min-height: 200px; resize: vertical; line-height: 1.4; }
 
-    .tpl-strip {
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #1b202b;
+      border-radius: 3px;
+      outline: none;
+      cursor: pointer;
+      margin: 0.35rem 0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #090a0d;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #090a0d;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+      cursor: pointer;
+    }
+
+    .source-card, .synth-card {
+      background: #0d0f14;
+      border: 1px solid #202530;
+      border-radius: 4px;
+      padding: 0.75rem;
       display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .synth-card {
+      border-color: #263547;
+      background: #0b0e14;
+    }
+
+    /* Oscilloscope Canvas */
+    #synth-scope {
+      width: 100%;
+      height: 76px;
+      background: #06080b;
+      border: 1px solid #1c2432;
+      border-radius: 4px;
+      display: block;
+    }
+
+    .copy-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #08090c;
+      border: 1px solid #1e232e;
+      border-radius: 4px;
+      padding: 0.4rem 0.6rem;
+      font-size: 0.72rem;
+      color: #38bdf8;
+    }
+    .copy-box span {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      user-select: text;
+    }
+
+    .json-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .json-chip {
+      background: #172536;
+      border: 1px solid #2b4c6f;
+      color: #7dd3fc;
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .json-chip:hover { background: #1e3a5f; }
+
+    details summary {
+      font-family: var(--sans);
+      font-size: 0.74rem;
+      color: #64748b;
+      cursor: pointer;
+      padding: 0.25rem 0;
     }
 
     .row-end {
@@ -294,7 +430,6 @@
       justify-content: space-between;
       align-items: center;
       gap: 0.5rem;
-      margin-top: 0.4rem;
     }
   </style>
 </head>
@@ -303,131 +438,258 @@
   <div id="matrix"></div>
   <div id="whisper"></div>
 
-  <!-- MODAL: CREATE / EDIT WIDGET ('n' or click while unlocked) -->
+  <!-- ======================================================================
+       MODAL: WIDGET BUILDER + ALARM SYNTH EDITOR ('n' or click while unlocked)
+       ====================================================================== -->
   <div id="modal-widget" class="overlay">
     <div class="dialog">
       <div class="dialog-head">
         <span id="w-modal-title">NEW WIDGET</span>
         <div class="tabs">
-          <button type="button" class="tab-btn active" id="tab-w-vis" onclick="switchWidgetTab('visual')">VISUAL</button>
-          <button type="button" class="tab-btn" id="tab-w-json" onclick="switchWidgetTab('json')">JSON</button>
+          <button type="button" class="btn active" id="tab-w-vis" onclick="switchWidgetTab('visual')">VISUAL</button>
+          <button type="button" class="btn" id="tab-w-json" onclick="switchWidgetTab('json')">JSON</button>
         </div>
       </div>
 
-      <!-- Template Quick-Fill -->
-      <div id="tpl-bar" class="tpl-strip"></div>
+      <form id="w-visual-form" style="display:flex; flex-direction:column; gap:0.85rem;" onsubmit="submitWidgetVisual(event)">
 
-      <!-- Visual Form -->
-      <form id="w-visual-form" class="grid-2" onsubmit="submitWidgetVisual(event)">
-        <div class="field">
-          <label>ID (WEBHOOK SLUG)</label>
-          <input id="w-id" required placeholder="server-01" />
-        </div>
-        <div class="field">
-          <label>TYPE</label>
-          <select id="w-type">
-            <option value="light">LIGHT</option>
-            <option value="readout">READOUT</option>
-            <option value="button">BUTTON</option>
-            <option value="guarded_switch">GUARDED SWITCH</option>
-            <option value="spacer">SPACER / HEADER</option>
-          </select>
+        <!-- 1. Quick-Start Templates -->
+        <div id="tpl-section">
+          <span class="section-label">Start from a preset</span>
+          <div id="tpl-bar" class="pill-row"></div>
         </div>
 
-        <div class="field">
-          <label>LEGEND</label>
-          <input id="w-label" required placeholder="MAIN BUS" />
-        </div>
-        <div class="field">
-          <label>SUB-LEGEND</label>
-          <input id="w-sublabel" placeholder="NOMINAL" />
-        </div>
-
-        <div class="field">
-          <label>COLOR</label>
-          <select id="w-color">
-            <option value="red">RED</option>
-            <option value="amber">AMBER</option>
-            <option value="white">WHITE</option>
-            <option value="green">GREEN</option>
-            <option value="blue">BLUE</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>SOUND</label>
-          <div style="display:flex; gap:4px;">
-            <select id="w-sound"></select>
-            <button type="button" class="btn" onclick="previewSelectedSound()">▶</button>
+        <!-- 2. Live Preview + Color & Alarm Tone Selector -->
+        <div class="preview-stage">
+          <div class="preview-tile-box" id="live-preview-box"></div>
+          <div style="flex:1; display:flex; flex-direction:column; gap:0.6rem;">
+            <div>
+              <span class="section-label">Lens Color</span>
+              <div class="swatch-row" id="swatch-row">
+                <div class="swatch selected" data-c="red" onclick="pickColor('red')"></div>
+                <div class="swatch" data-c="amber" onclick="pickColor('amber')"></div>
+                <div class="swatch" data-c="white" onclick="pickColor('white')"></div>
+                <div class="swatch" data-c="green" onclick="pickColor('green')"></div>
+                <div class="swatch" data-c="blue" onclick="pickColor('blue')"></div>
+              </div>
+            </div>
+            <div>
+              <span class="section-label">Alarm Tone (Presets &amp; Custom)</span>
+              <div style="display:flex; gap:5px;">
+                <select id="w-sound" onchange="onSoundDropdownChange()"></select>
+                <button type="button" class="btn" onclick="previewSelectedSound()">TEST</button>
+                <button type="button" class="btn" id="btn-toggle-synth" onclick="toggleInlineSynthEditor()">EDIT</button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="field">
-          <label>ROW / COL</label>
-          <div style="display:flex; gap:4px;">
-            <input type="number" id="w-row" min="0" value="0" />
-            <input type="number" id="w-col" min="0" value="0" />
+        <!-- Inline Alarm Tone Synth Editor with Oscilloscope & Sliders -->
+        <div id="inline-synth-editor" class="synth-card" style="display:none;">
+          <div class="dialog-head">
+            <span style="font-size:0.72rem; color:#38bdf8;">ALARM SYNTH DESIGNER</span>
+            <div style="display:flex; gap:4px;">
+              <button type="button" class="btn" onclick="startNewSoundProfile()">+ NEW TONE</button>
+              <button type="button" class="btn btn-primary" onclick="previewDraftSound()">▶ AUDITION</button>
+            </div>
           </div>
-        </div>
-        <div class="field">
-          <label>SPAN (ROWS × COLS)</label>
-          <div style="display:flex; gap:4px;">
-            <input type="number" id="w-rspan" min="1" value="1" />
-            <input type="number" id="w-cspan" min="1" value="1" />
+
+          <!-- Real-Time Oscilloscope Visualization -->
+          <canvas id="synth-scope" width="540" height="76"></canvas>
+
+          <div class="grid-2">
+            <div>
+              <span class="section-label">Tone Name</span>
+              <input id="snd-name" placeholder="e.g. Reactor Siren" />
+            </div>
+            <div>
+              <span class="section-label">Oscillator Waveform</span>
+              <select id="snd-wave" onchange="onSynthSliderChange(true)">
+                <option value="sawtooth">Sawtooth (Harsh Horn)</option>
+                <option value="square">Square (Digital Buzzer)</option>
+                <option value="sine">Sine (Clean Chime)</option>
+                <option value="triangle">Triangle (Soft Tone)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <span class="section-label">Base Pitch <span class="val-badge" id="lbl-snd-freq">148 Hz</span></span>
+              <input type="range" id="snd-freq" min="40" max="2400" step="2" value="148" oninput="onSynthSliderChange(false)" onchange="onSynthSliderChange(true)" />
+            </div>
+            <div>
+              <span class="section-label">2nd Harmony <span class="val-badge" id="lbl-snd-freq2">OFF</span></span>
+              <input type="range" id="snd-freq2" min="0" max="2400" step="5" value="0" oninput="onSynthSliderChange(false)" onchange="onSynthSliderChange(true)" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <span class="section-label">Diaphragm LFO <span class="val-badge" id="lbl-snd-lfo">OFF</span></span>
+              <input type="range" id="snd-lfo" min="0" max="45" step="1" value="0" oninput="onSynthSliderChange(false)" onchange="onSynthSliderChange(true)" />
+            </div>
+            <div>
+              <span class="section-label">Pulses per Burst <span class="val-badge" id="lbl-snd-pulses">1</span></span>
+              <input type="range" id="snd-pulses" min="1" max="6" step="1" value="1" oninput="onSynthSliderChange(false)" onchange="onSynthSliderChange(true)" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="align-items:end;">
+            <div>
+              <span class="section-label">Repeat Interval <span class="val-badge" id="lbl-snd-interval">1100 ms</span></span>
+              <input type="range" id="snd-interval" min="250" max="5000" step="50" value="1100" oninput="onSynthSliderChange(false)" />
+            </div>
+            <div style="display:flex; gap:6px; justify-content:flex-end;">
+              <button type="button" id="btn-del-sound" class="btn btn-danger" onclick="deleteCustomSound()">DELETE</button>
+              <button type="button" class="btn btn-primary" onclick="saveCustomSound()">SAVE TONE</button>
+            </div>
           </div>
         </div>
 
-        <div class="field">
-          <label>INPUT SOURCE</label>
-          <select id="w-source">
-            <option value="webhook">WEBHOOK (POST)</option>
-            <option value="ping">ICMP PING</option>
-            <option value="tcp">TCP PORT</option>
-            <option value="http_status">HTTP STATUS</option>
-            <option value="http_json">HTTP JSON</option>
-            <option value="manual">MANUAL / ACTION</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>TARGET (IP / HOST:PORT / URL)</label>
-          <input id="w-target" placeholder="192.168.1.1" />
-        </div>
-
-        <div class="field">
-          <label>INTERVAL (S) / FAIL COUNT</label>
-          <div style="display:flex; gap:4px;">
-            <input type="number" id="w-interval" min="5" value="15" />
-            <input type="number" id="w-threshold" min="1" value="2" />
+        <!-- 3. Widget Style Selector -->
+        <div>
+          <span class="section-label">Widget Behavior</span>
+          <div class="pill-row" id="type-pills">
+            <button type="button" class="pill selected" data-t="light" onclick="pickType('light')">Alarm Light</button>
+            <button type="button" class="pill" data-t="readout" onclick="pickType('readout')">Numeric Readout</button>
+            <button type="button" class="pill" data-t="button" onclick="pickType('button')">Pushbutton</button>
+            <button type="button" class="pill" data-t="guarded_switch" onclick="pickType('guarded_switch')">Guarded Switch</button>
+            <button type="button" class="pill" data-t="spacer" onclick="pickType('spacer')">Label / Divider</button>
           </div>
         </div>
-        <div class="field">
-          <label>RULE (PATH | OP | VALUE)</label>
-          <div style="display:flex; gap:4px;">
-            <input id="w-rule-path" placeholder="status" />
-            <select id="w-rule-op" style="width:75px;">
-              <option value="truthy">truthy</option>
-              <option value="==">==</option>
-              <option value="!=">!=</option>
-              <option value=">">&gt;</option>
-              <option value="<">&lt;</option>
-              <option value="contains">has</option>
+
+        <!-- 4. Labels -->
+        <div class="grid-2">
+          <div>
+            <span class="section-label">Main Title</span>
+            <input id="w-label" required placeholder="e.g. PLEX SERVER" oninput="onLabelInput()" />
+          </div>
+          <div>
+            <span class="section-label">Subtitle (optional)</span>
+            <input id="w-sublabel" placeholder="e.g. 192.168.1.50" oninput="updateLivePreview()" />
+          </div>
+        </div>
+
+        <!-- 5. Context-Aware Trigger / Action Config -->
+        <div class="source-card" id="source-section">
+          <div>
+            <span class="section-label">How should this trigger?</span>
+            <select id="w-source" onchange="onSourceChange()">
+              <option value="webhook">Receive Webhook (Home Assistant, Uptime Kuma, Scripts)</option>
+              <option value="ping">Ping an IP or Hostname</option>
+              <option value="tcp">Check a TCP Port (SSH, DB, SMB)</option>
+              <option value="http_status">Check a Website / HTTP URL</option>
+              <option value="http_json">Poll a JSON API Endpoint</option>
+              <option value="manual">Manual / Outbound Action Only</option>
             </select>
-            <input id="w-rule-val" placeholder="down" />
+          </div>
+
+          <div id="active-target-fields" class="grid-2" style="display:none;">
+            <div>
+              <span class="section-label" id="target-field-label">IP or Hostname</span>
+              <input id="w-target" placeholder="192.168.1.1" oninput="updateLivePreview()" />
+            </div>
+            <div>
+              <span class="section-label">Check Every (seconds)</span>
+              <input type="number" id="w-interval" min="5" value="15" />
+            </div>
+          </div>
+
+          <div id="webhook-fields" style="display:none; flex-direction:column; gap:0.55rem;">
+            <div>
+              <span class="section-label">Send POST requests to this URL</span>
+              <div class="copy-box">
+                <span id="hook-url-text"></span>
+                <button type="button" class="btn" style="padding:2px 8px;" onclick="copyHookUrl(this)">COPY</button>
+              </div>
+            </div>
+
+            <details>
+              <summary>Optional: Map custom JSON fields (or paste a sample payload)</summary>
+              <div style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.5rem;">
+                <textarea id="sample-json-input" style="min-height:70px; font-size:0.72rem;"
+                  placeholder='Paste sample JSON here, e.g. {"status": "down", "temp": 82}'
+                  oninput="parseSampleJson()"></textarea>
+                <div id="detected-json-chips" class="json-chips"></div>
+
+                <div class="grid-2">
+                  <div>
+                    <span class="section-label">Trigger Alarm When Field...</span>
+                    <div style="display:flex; gap:4px;">
+                      <input id="w-rule-path" placeholder="state" />
+                      <select id="w-rule-op" style="width:90px;">
+                        <option value="truthy">is true/on</option>
+                        <option value="==">equals</option>
+                        <option value="!=">not equal</option>
+                        <option value=">">&gt;</option>
+                        <option value="<">&lt;</option>
+                        <option value="contains">contains</option>
+                      </select>
+                      <input id="w-rule-val" placeholder="alarm" />
+                    </div>
+                  </div>
+                  <div>
+                    <span class="section-label">Display Value From Field</span>
+                    <input id="w-val-path" placeholder="e.g. temp or value" />
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <div id="action-fields" style="display:none; flex-direction:column; gap:0.5rem;">
+            <div id="single-action-box">
+              <span class="section-label">When pressed, send HTTP POST to</span>
+              <input id="w-action-url" placeholder="http://homeassistant.local:8123/api/webhook/..." />
+            </div>
+            <div id="dual-action-box" class="grid-2" style="display:none;">
+              <div>
+                <span class="section-label">When Switched ON (POST URL)</span>
+                <input id="w-on-url" placeholder="http://.../on" />
+              </div>
+              <div>
+                <span class="section-label">When Switched OFF (POST URL)</span>
+                <input id="w-off-url" placeholder="http://.../off" />
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="field span-2">
-          <label>VALUE PATH (FOR READOUT) / OUTBOUND ACTION URL</label>
-          <div style="display:flex; gap:4px;">
-            <input id="w-val-path" placeholder="value" />
-            <input id="w-action-url" placeholder="http://outbound-webhook-url" />
+        <!-- 6. Collapsible Advanced Settings -->
+        <details>
+          <summary>Advanced: Grid Position, Tile Size &amp; ID</summary>
+          <div class="grid-2" style="margin-top:0.55rem;">
+            <div>
+              <span class="section-label">Widget ID</span>
+              <input id="w-id" required oninput="syncWebhookDisplay()" />
+            </div>
+            <div>
+              <span class="section-label">Fails Before Alarm</span>
+              <input type="number" id="w-threshold" min="1" value="2" />
+            </div>
+            <div>
+              <span class="section-label">Grid Position (Row, Col)</span>
+              <div style="display:flex; gap:4px;">
+                <input type="number" id="w-row" min="0" value="0" />
+                <input type="number" id="w-col" min="0" value="0" />
+              </div>
+            </div>
+            <div>
+              <span class="section-label">Tile Span (Height × Width)</span>
+              <div style="display:flex; gap:4px;">
+                <input type="number" id="w-rspan" min="1" value="1" />
+                <input type="number" id="w-cspan" min="1" value="1" />
+              </div>
+            </div>
           </div>
-        </div>
+        </details>
 
-        <div class="span-2 row-end">
+        <div class="row-end">
           <button type="button" id="btn-w-del" class="btn btn-danger" onclick="deleteWidget()">DELETE</button>
-          <div style="display:flex; gap:6px;">
-            <button type="button" class="btn" onclick="closeModals()">ESC</button>
-            <button type="submit" class="btn btn-primary">SAVE</button>
+          <div style="display:flex; gap:6px; margin-left:auto;">
+            <button type="button" class="btn" onclick="closeModals()">CANCEL</button>
+            <button type="submit" class="btn btn-primary">SAVE WIDGET</button>
           </div>
         </div>
       </form>
@@ -436,9 +698,9 @@
       <div id="w-json-box" style="display:none; flex-direction:column; gap:0.65rem;">
         <textarea id="w-raw-json"></textarea>
         <div class="row-end">
-          <span style="font-size:0.65rem; color:#64748b;" id="w-hook-hint"></span>
+          <span style="font-size:0.68rem; color:#64748b;">Direct JSON object schema</span>
           <div style="display:flex; gap:6px;">
-            <button type="button" class="btn" onclick="closeModals()">ESC</button>
+            <button type="button" class="btn" onclick="closeModals()">CANCEL</button>
             <button type="button" class="btn btn-primary" onclick="submitWidgetJson()">SAVE JSON</button>
           </div>
         </div>
@@ -446,33 +708,35 @@
     </div>
   </div>
 
-  <!-- MODAL: OTHER CONFIG ('o') -->
+  <!-- ======================================================================
+       MODAL: OTHER CONFIG ('o')
+       ====================================================================== -->
   <div id="modal-other" class="overlay">
     <div class="dialog">
       <div class="dialog-head">
         <span>SYSTEM CONFIG</span>
         <div class="tabs">
-          <button type="button" class="tab-btn active" id="tab-o-panel" onclick="switchOtherTab('panel')">GRID</button>
-          <button type="button" class="tab-btn" id="tab-o-raw" onclick="switchOtherTab('raw')">YAML / JSON</button>
+          <button type="button" class="btn active" id="tab-o-panel" onclick="switchOtherTab('panel')">GRID</button>
+          <button type="button" class="btn" id="tab-o-raw" onclick="switchOtherTab('raw')">YAML / JSON</button>
         </div>
       </div>
 
-      <!-- Panel Settings -->
       <form id="o-panel-form" class="grid-2" onsubmit="savePanelSettings(event)">
-        <div class="field">
-          <label>ROWS</label>
+        <div>
+          <span class="section-label">Rows</span>
           <input type="number" id="s-rows" min="1" max="16" value="4" />
         </div>
-        <div class="field">
-          <label>COLUMNS</label>
+        <div>
+          <span class="section-label">Columns</span>
           <input type="number" id="s-cols" min="1" max="16" value="4" />
         </div>
-        <div class="field span-2">
-          <label>BRIGHTNESS DIMMER (%)</label>
-          <input type="range" id="s-dimmer" min="20" max="100" value="100" oninput="document.documentElement.style.setProperty('--dimmer', this.value / 100)" />
+        <div class="span-2">
+          <span class="section-label">Panel Brightness <span class="val-badge" id="lbl-s-dimmer">100%</span></span>
+          <input type="range" id="s-dimmer" min="20" max="100" value="100"
+            oninput="document.getElementById('lbl-s-dimmer').textContent = this.value + '%'; document.documentElement.style.setProperty('--dimmer', this.value / 100)" />
         </div>
         <div class="span-2 row-end">
-          <span style="font-size:0.65rem; color:#475569;">KEYS: [N] NEW · [L] UNLOCK/DRAG · [O] CONFIG · [SPACE] ACK · [T] TEST</span>
+          <span style="font-size:0.65rem; color:#475569;">[N] NEW · [L] UNLOCK · [O] CONFIG · [SPACE] ACK · [T] TEST</span>
           <div style="display:flex; gap:6px;">
             <button type="button" class="btn" onclick="closeModals()">ESC</button>
             <button type="submit" class="btn btn-primary">APPLY</button>
@@ -480,7 +744,6 @@
         </div>
       </form>
 
-      <!-- Full Declarative YAML/JSON Editor -->
       <div id="o-raw-box" style="display:none; flex-direction:column; gap:0.65rem;">
         <div style="display:flex; gap:4px;">
           <button type="button" class="btn" onclick="loadRawConfig('yaml')">YAML</button>
@@ -500,22 +763,29 @@
 
   <script>
     /* ========================================================================
-       PROCEDURAL WEB AUDIO SYNTHESIZER
+       PROCEDURAL WEB AUDIO SYNTHESIZER + REAL-TIME OSCILLOSCOPE ANALYSER
        ======================================================================== */
     class SynthEngine {
       constructor() {
         this.ctx = null;
+        this.analyser = null;
         this.timer = null;
         this.currentKey = null;
+        this.activeUntil = 0;
       }
 
       unlock() {
         if (!this.ctx) {
           this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+          this.analyser = this.ctx.createAnalyser();
+          this.analyser.fftSize = 1024;
+          this.analyser.connect(this.ctx.destination);
         }
-        if (this.ctx.state === 'suspended') {
-          this.ctx.resume();
-        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      }
+
+      getOutputNode() {
+        return this.analyser || this.ctx.destination;
       }
 
       stop() {
@@ -542,11 +812,13 @@
       trigger(cfg) {
         if (!this.ctx || cfg.type === 'none') return;
         const now = this.ctx.currentTime;
+        const out = this.getOutputNode();
         const wave = cfg.wave || 'sawtooth';
         const freq = Number(cfg.freq) || 148;
+        const lfoFreq = Number(cfg.lfo_freq) || 0;
 
-        // Klaxon-style LFO modulated horn
-        if (cfg.lfo_freq) {
+        if (lfoFreq > 0) {
+          this.activeUntil = performance.now() + 720;
           const osc1 = this.ctx.createOscillator();
           const osc2 = this.ctx.createOscillator();
           const lfo = this.ctx.createOscillator();
@@ -557,11 +829,11 @@
           osc1.type = wave;
           osc2.type = wave;
           osc1.frequency.setValueAtTime(freq, now);
-          osc2.frequency.setValueAtTime(freq + 5, now);
+          osc2.frequency.setValueAtTime(Number(cfg.freq2) || (freq + 5), now);
           osc1.frequency.exponentialRampToValueAtTime(freq * 0.88, now + 0.65);
 
           lfo.type = 'square';
-          lfo.frequency.setValueAtTime(cfg.lfo_freq, now);
+          lfo.frequency.setValueAtTime(lfoFreq, now);
           lfoGain.gain.setValueAtTime(22, now);
 
           filter.type = 'bandpass';
@@ -578,15 +850,17 @@
           osc1.connect(filter);
           osc2.connect(filter);
           filter.connect(gain);
-          gain.connect(this.ctx.destination);
+          gain.connect(out);
 
           [osc1, osc2, lfo].forEach(n => { n.start(now); n.stop(now + 0.7); });
           return;
         }
 
-        // Multi-pulse or dual-tone
-        const freqs = cfg.freq2 ? [freq, Number(cfg.freq2)] : [freq];
-        const pulses = Number(cfg.pulses) || 1;
+        const f2 = Number(cfg.freq2) || 0;
+        const freqs = f2 > 0 ? [freq, f2] : [freq];
+        const pulses = Math.max(1, Number(cfg.pulses) || 1);
+        this.activeUntil = performance.now() + (pulses * 160) + 550;
+
         for (let p = 0; p < pulses; p++) {
           const offset = p * 0.16;
           freqs.forEach((f, idx) => {
@@ -598,7 +872,7 @@
             gain.gain.linearRampToValueAtTime(idx === 0 ? 0.2 : 0.13, now + offset + 0.015);
             gain.gain.exponentialRampToValueAtTime(0.001, now + offset + (pulses > 1 ? 0.12 : 0.5));
             osc.connect(gain);
-            gain.connect(this.ctx.destination);
+            gain.connect(out);
             osc.start(now + offset);
             osc.stop(now + offset + 0.55);
           });
@@ -607,7 +881,7 @@
     }
 
     /* ========================================================================
-       STATE & WEBSOCKET SYNC
+       APP STATE & WEBSOCKET SYNC
        ======================================================================== */
     const synth = new SynthEngine();
     let state = { settings: { cols: 4, rows: 4, dimmer: 100 }, sounds: {}, widgets: [] };
@@ -615,19 +889,22 @@
     let unlocked = false;
     let lampTest = false;
     let editingWidget = null;
+    let editingSoundKey = null;
+    let idManuallyEdited = false;
+    let selectedColor = 'amber';
+    let selectedType = 'light';
     let rawFormat = 'yaml';
     let guardTimers = {};
     let ws = null;
+    let scopeAnimId = null;
 
-    // Unlock browser AudioContext automatically on any user gesture
     ['pointerdown', 'keydown'].forEach(evt => {
-      window.addEventListener(evt, () => synth.unlock(), { once: false });
+      window.addEventListener(evt, () => synth.unlock());
     });
 
     function connect() {
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
       ws = new WebSocket(`${proto}//${location.host}/ws`);
-
       ws.onopen = () => updateWhisper();
       ws.onclose = () => {
         document.getElementById('whisper').textContent = 'OFFLINE';
@@ -640,6 +917,10 @@
           applySettings();
           renderMatrix();
           evaluateAudio();
+          if (document.getElementById('modal-widget').classList.contains('open')) {
+            const currentVal = document.getElementById('w-sound').value;
+            populateSoundDropdown(currentVal);
+          }
         } else if (msg.type === 'LAMP_TEST') {
           lampTest = msg.active;
           renderMatrix();
@@ -662,7 +943,13 @@
 
     function updateWhisper() {
       const w = document.getElementById('whisper');
-      w.textContent = unlocked ? 'UNLOCKED [DRAG / CLICK]' : '';
+      if (unlocked) {
+        w.style.pointerEvents = 'auto';
+        w.innerHTML = `<span onclick="openWidgetModal(null)" style="cursor:pointer;color:#38bdf8;">[+ NEW]</span> · <span onclick="openOtherModal()" style="cursor:pointer;color:#38bdf8;">[CONFIG]</span> · <span onclick="toggleUnlock(false)" style="cursor:pointer;">[LOCK]</span>`;
+      } else {
+        w.style.pointerEvents = 'none';
+        w.textContent = '';
+      }
     }
 
     function evaluateAudio() {
@@ -680,15 +967,35 @@
     }
 
     /* ========================================================================
-       MATRIX RENDERING & DRAG-AND-DROP
+       MATRIX RENDERING & NON-OVERLAPPING GRID LOGIC
        ======================================================================== */
+    function isCellOccupied(targetRow, targetCol, ignoreId = null) {
+      return state.widgets.some(w => {
+        if (w.id === ignoreId) return false;
+        const rEnd = (w.row || 0) + (w.row_span || 1);
+        const cEnd = (w.col || 0) + (w.col_span || 1);
+        return targetRow >= (w.row || 0) && targetRow < rEnd &&
+               targetCol >= (w.col || 0) && targetCol < cEnd;
+      });
+    }
+
+    function findFirstFreeSlot() {
+      const rows = Number(state.settings.rows) || 4;
+      const cols = Number(state.settings.cols) || 4;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (!isCellOccupied(r, c)) return { row: r, col: c };
+        }
+      }
+      return { row: 0, col: 0 };
+    }
+
     function renderMatrix() {
       const matrix = document.getElementById('matrix');
       matrix.innerHTML = '';
       const rows = Number(state.settings.rows) || 4;
       const cols = Number(state.settings.cols) || 4;
 
-      // Render background drop slots (active when unlocked)
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const slot = document.createElement('div');
@@ -719,7 +1026,6 @@
         }
       }
 
-      // Render widgets on top of grid coordinates
       state.widgets.forEach(w => {
         const el = document.createElement('div');
         el.className = 'tile';
@@ -749,13 +1055,11 @@
         }
         el.innerHTML = inner;
 
-        // Drag support when unlocked
         el.draggable = unlocked;
         el.ondragstart = (e) => {
           if (!unlocked) return e.preventDefault();
           e.dataTransfer.setData('text/plain', w.id);
         };
-
         el.onclick = () => onTileClick(w, el);
         matrix.appendChild(el);
       });
@@ -766,28 +1070,33 @@
         openWidgetModal(w);
         return;
       }
-
-      // Guarded switch: 1st click flips cover open for 3s, 2nd click toggles state
       if (w.widget_type === 'guarded_switch' && !el.classList.contains('guard-open')) {
         el.classList.add('guard-open');
         clearTimeout(guardTimers[w.id]);
         guardTimers[w.id] = setTimeout(() => el.classList.remove('guard-open'), 3000);
         return;
       }
-
       await fetch(`/api/widgets/${encodeURIComponent(w.id)}/interact`, { method: 'POST' });
     }
 
     /* ========================================================================
-       KEYBOARD SHORTCUTS ('n', 'l', 'o', 'Space', 't', 'Escape')
+       KEYBOARD & TOUCH SHORTCUTS
        ======================================================================== */
+    let pressTimer = null;
+    document.getElementById('matrix').addEventListener('touchstart', (e) => {
+      if (e.target.closest('.overlay')) return;
+      pressTimer = setTimeout(() => toggleUnlock(), 600);
+    }, { passive: true });
+    ['touchend', 'touchmove'].forEach(evt => {
+      document.getElementById('matrix').addEventListener(evt, () => clearTimeout(pressTimer));
+    });
+
     window.addEventListener('keydown', (e) => {
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
         if (e.key === 'Escape') closeModals();
         return;
       }
-
       const key = e.key.toLowerCase();
       if (key === 'escape') {
         closeModals();
@@ -829,51 +1138,275 @@
     function closeModals() {
       document.getElementById('modal-widget').classList.remove('open');
       document.getElementById('modal-other').classList.remove('open');
+      stopScopeLoop();
     }
 
     /* ========================================================================
-       WIDGET MODAL ('n' or unlocked click) — VISUAL + JSON + TEMPLATES
+       ALARM TONE PRESETS, SLIDERS & OSCILLOSCOPE VISUALIZER
        ======================================================================== */
-    function openWidgetModal(w) {
-      editingWidget = w;
-      document.getElementById('w-modal-title').textContent = w ? `EDIT // ${w.id}` : 'NEW WIDGET';
-      document.getElementById('btn-w-del').style.display = w ? 'inline-block' : 'none';
+    function startScopeLoop() {
+      if (scopeAnimId) return;
+      const canvas = document.getElementById('synth-scope');
+      const ctx = canvas.getContext('2d');
 
-      // Populate sound dropdown
+      const draw = () => {
+        scopeAnimId = requestAnimationFrame(draw);
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // Subtle oscilloscope reticle grid
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, h / 2);
+        ctx.lineTo(w, h / 2);
+        for (let x = 0; x < w; x += 45) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+        }
+        ctx.stroke();
+
+        const isPlaying = synth.analyser && performance.now() < synth.activeUntil;
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = isPlaying ? '#38bdf8' : 'rgba(56, 189, 248, 0.45)';
+        ctx.shadowColor = isPlaying ? 'rgba(56, 189, 248, 0.7)' : 'transparent';
+        ctx.shadowBlur = isPlaying ? 8 : 0;
+        ctx.beginPath();
+
+        if (isPlaying) {
+          const bufLen = synth.analyser.frequencyBinCount;
+          const data = new Uint8Array(bufLen);
+          synth.analyser.getByteTimeDomainData(data);
+          const slice = w / bufLen;
+          let x = 0;
+          for (let i = 0; i < bufLen; i++) {
+            const v = data[i] / 128.0;
+            const y = (v * h) / 2;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+            x += slice;
+          }
+        } else {
+          // Render static synthesized waveform preview from current slider parameters
+          const cfg = readDraftSoundConfig();
+          const cycles = Math.max(2, Math.min(18, cfg.freq / 75));
+          const ratio2 = cfg.freq2 ? (cfg.freq2 / cfg.freq) : 0;
+          const lfoCycles = cfg.lfo_freq ? (cfg.lfo_freq / 4) : 0;
+
+          for (let x = 0; x < w; x++) {
+            const t = (x / w) * cycles * Math.PI * 2;
+            let s = evalWave(cfg.wave, t);
+            if (ratio2 > 0) s = (s * 0.65) + (evalWave(cfg.wave, t * ratio2) * 0.35);
+            if (lfoCycles > 0) {
+              const mod = Math.sin((x / w) * lfoCycles * Math.PI * 2) >= 0 ? 1 : 0.45;
+              s *= mod;
+            }
+            const y = (h / 2) - (s * (h * 0.36));
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+        }
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      };
+      draw();
+    }
+
+    function evalWave(type, phase) {
+      const p = ((phase % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const norm = p / (Math.PI * 2);
+      if (type === 'square') return norm < 0.5 ? 1 : -1;
+      if (type === 'sawtooth') return (norm * 2) - 1;
+      if (type === 'triangle') return 1 - 4 * Math.abs(Math.round(norm - 0.25) - (norm - 0.25));
+      return Math.sin(phase);
+    }
+
+    function stopScopeLoop() {
+      if (scopeAnimId) {
+        cancelAnimationFrame(scopeAnimId);
+        scopeAnimId = null;
+      }
+    }
+
+    function updateSynthSliderLabels() {
+      const freq = document.getElementById('snd-freq').value;
+      const freq2 = Number(document.getElementById('snd-freq2').value);
+      const lfo = Number(document.getElementById('snd-lfo').value);
+      const pulses = document.getElementById('snd-pulses').value;
+      const interval = document.getElementById('snd-interval').value;
+
+      document.getElementById('lbl-snd-freq').textContent = `${freq} Hz`;
+      document.getElementById('lbl-snd-freq2').textContent = freq2 > 0 ? `${freq2} Hz` : 'OFF';
+      document.getElementById('lbl-snd-lfo').textContent = lfo > 0 ? `${lfo} Hz` : 'OFF';
+      document.getElementById('lbl-snd-pulses').textContent = pulses;
+      document.getElementById('lbl-snd-interval').textContent = `${interval} ms`;
+    }
+
+    function onSynthSliderChange(triggerAudio) {
+      updateSynthSliderLabels();
+      if (triggerAudio) previewDraftSound();
+    }
+
+    function populateSoundDropdown(selectedKey) {
       const soundSel = document.getElementById('w-sound');
       soundSel.innerHTML = Object.entries(state.sounds).map(([k, v]) =>
         `<option value="${k}">${esc(v.name || k)}</option>`
       ).join('');
+      if (selectedKey && state.sounds[selectedKey]) {
+        soundSel.value = selectedKey;
+      }
+    }
 
-      // Populate template quick buttons when creating new
-      const tplBar = document.getElementById('tpl-bar');
-      tplBar.innerHTML = w ? '' : templates.map(t =>
-        `<button type="button" class="btn" onclick="applyTemplate('${t.template_id}')">${esc(t.name)}</button>`
+    function toggleInlineSynthEditor(forceOpen) {
+      const box = document.getElementById('inline-synth-editor');
+      const open = typeof forceOpen === 'boolean' ? forceOpen : box.style.display === 'none';
+      box.style.display = open ? 'flex' : 'none';
+      document.getElementById('btn-toggle-synth').classList.toggle('active', open);
+      if (open) {
+        loadSoundIntoEditor(document.getElementById('w-sound').value);
+        startScopeLoop();
+      } else {
+        stopScopeLoop();
+      }
+    }
+
+    function onSoundDropdownChange() {
+      const key = document.getElementById('w-sound').value;
+      if (document.getElementById('inline-synth-editor').style.display !== 'none') {
+        loadSoundIntoEditor(key);
+      }
+    }
+
+    function loadSoundIntoEditor(key) {
+      const snd = state.sounds[key];
+      if (!snd || snd.type === 'none') {
+        startNewSoundProfile();
+        return;
+      }
+      editingSoundKey = key;
+      document.getElementById('snd-name').value = snd.name || key;
+      document.getElementById('snd-wave').value = snd.wave || 'sawtooth';
+      document.getElementById('snd-freq').value = snd.freq || 148;
+      document.getElementById('snd-freq2').value = snd.freq2 || 0;
+      document.getElementById('snd-lfo').value = snd.lfo_freq || 0;
+      document.getElementById('snd-pulses').value = snd.pulses || 1;
+      document.getElementById('snd-interval').value = snd.interval_ms || 1100;
+      document.getElementById('btn-del-sound').style.display = key === 'none' ? 'none' : 'inline-block';
+      updateSynthSliderLabels();
+    }
+
+    function startNewSoundProfile() {
+      editingSoundKey = null;
+      document.getElementById('snd-name').value = 'Custom Alarm';
+      document.getElementById('snd-wave').value = 'sawtooth';
+      document.getElementById('snd-freq').value = 320;
+      document.getElementById('snd-freq2').value = 480;
+      document.getElementById('snd-lfo').value = 12;
+      document.getElementById('snd-pulses').value = 1;
+      document.getElementById('snd-interval').value = 1000;
+      document.getElementById('btn-del-sound').style.display = 'none';
+      updateSynthSliderLabels();
+      previewDraftSound();
+    }
+
+    function readDraftSoundConfig() {
+      const cfg = {
+        name: document.getElementById('snd-name').value.trim() || 'Custom Tone',
+        type: 'synth',
+        wave: document.getElementById('snd-wave').value,
+        freq: Number(document.getElementById('snd-freq').value) || 220,
+        pulses: Math.max(1, Number(document.getElementById('snd-pulses').value) || 1),
+        interval_ms: Math.max(250, Number(document.getElementById('snd-interval').value) || 1000)
+      };
+      const f2 = Number(document.getElementById('snd-freq2').value);
+      const lfo = Number(document.getElementById('snd-lfo').value);
+      if (f2 > 0) cfg.freq2 = f2;
+      if (lfo > 0) cfg.lfo_freq = lfo;
+      return cfg;
+    }
+
+    function previewDraftSound() {
+      synth.unlock();
+      startScopeLoop();
+      synth.trigger(readDraftSoundConfig());
+    }
+
+    async function saveCustomSound() {
+      const cfg = readDraftSoundConfig();
+      const key = editingSoundKey || cfg.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `tone-${Date.now()}`;
+      const updatedSounds = { ...state.sounds, [key]: cfg };
+      await fetch('/api/panel/sounds', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedSounds)
+      });
+      state.sounds = updatedSounds;
+      editingSoundKey = key;
+      populateSoundDropdown(key);
+      previewDraftSound();
+    }
+
+    async function deleteCustomSound() {
+      if (!editingSoundKey || editingSoundKey === 'none') return;
+      const updatedSounds = { ...state.sounds };
+      delete updatedSounds[editingSoundKey];
+      await fetch('/api/panel/sounds', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedSounds)
+      });
+      state.sounds = updatedSounds;
+      const fallback = Object.keys(updatedSounds)[0] || 'none';
+      populateSoundDropdown(fallback);
+      loadSoundIntoEditor(fallback);
+    }
+
+    /* ========================================================================
+       WIDGET BUILDER LOGIC
+       ======================================================================== */
+    function openWidgetModal(w) {
+      editingWidget = w;
+      idManuallyEdited = !!w;
+      document.getElementById('w-modal-title').textContent = w ? `EDIT // ${w.id}` : 'CREATE WIDGET';
+      document.getElementById('btn-w-del').style.display = w ? 'inline-block' : 'none';
+      document.getElementById('tpl-section').style.display = w ? 'none' : 'block';
+      toggleInlineSynthEditor(false);
+
+      document.getElementById('tpl-bar').innerHTML = templates.map(t =>
+        `<button type="button" class="pill" onclick="applyTemplate('${t.template_id}')">${esc(t.name)}</button>`
       ).join('');
 
+      const free = findFirstFreeSlot();
       const base = w || {
-        id: `tile-${state.widgets.length + 1}`,
-        row: 0, col: 0, row_span: 1, col_span: 1,
+        id: `widget-${state.widgets.length + 1}`,
+        row: free.row, col: free.col, row_span: 1, col_span: 1,
         widget_type: 'light', label: '', sublabel: '',
-        color: 'amber', sound_profile: 'klaxon',
+        color: 'red', sound_profile: 'klaxon',
         source_type: 'webhook',
         source_config: { target: '', interval: 15, fail_threshold: 2 },
         rules: { alarm_when: { path: 'state', op: 'truthy', value: '' }, value_path: '' },
-        actions: { url: '', on_url: '' }
+        actions: { url: '', on_url: '', off_url: '' }
       };
 
       fillWidgetForm(base);
       switchWidgetTab('visual');
       document.getElementById('modal-widget').classList.add('open');
+      setTimeout(() => document.getElementById('w-label').focus(), 40);
     }
 
     function applyTemplate(tplId) {
       const tpl = templates.find(t => t.template_id === tplId);
       if (!tpl) return;
+      const free = findFirstFreeSlot();
+      idManuallyEdited = false;
       const merged = {
+        row_span: 1,
+        col_span: 1,
+        ...tpl.widget,
         id: `${tplId}-${state.widgets.length + 1}`,
-        row: 0, col: 0, row_span: 1, col_span: 1,
-        ...tpl.widget
+        row: free.row,
+        col: free.col
       };
       fillWidgetForm(merged);
     }
@@ -881,11 +1414,9 @@
     function fillWidgetForm(w) {
       document.getElementById('w-id').value = w.id;
       document.getElementById('w-id').disabled = !!editingWidget;
-      document.getElementById('w-type').value = w.widget_type || 'light';
       document.getElementById('w-label').value = w.label || '';
       document.getElementById('w-sublabel').value = w.sublabel || '';
-      document.getElementById('w-color').value = w.color || 'amber';
-      document.getElementById('w-sound').value = w.sound_profile || 'klaxon';
+      populateSoundDropdown(w.sound_profile || 'klaxon');
       document.getElementById('w-row').value = w.row ?? 0;
       document.getElementById('w-col').value = w.col ?? 0;
       document.getElementById('w-rspan').value = w.row_span ?? 1;
@@ -896,50 +1427,197 @@
       document.getElementById('w-threshold').value = w.source_config?.fail_threshold || 2;
 
       const rule = w.rules?.alarm_when || {};
-      document.getElementById('w-rule-path').value = rule.path || '';
+      document.getElementById('w-rule-path').value = rule.path || 'state';
       document.getElementById('w-rule-op').value = rule.op || 'truthy';
       document.getElementById('w-rule-val').value = rule.value ?? '';
       document.getElementById('w-val-path').value = w.rules?.value_path || '';
-      document.getElementById('w-action-url').value = w.actions?.url || w.actions?.on_url || '';
+      document.getElementById('w-action-url').value = w.actions?.url || '';
+      document.getElementById('w-on-url').value = w.actions?.on_url || '';
+      document.getElementById('w-off-url').value = w.actions?.off_url || '';
 
-      document.getElementById('w-raw-json').value = JSON.stringify(buildWidgetPayloadFromForm(), null, 2);
-      document.getElementById('w-hook-hint').textContent = `POST ${location.origin}/api/hooks/${w.id}`;
+      pickColor(w.color || 'amber', false);
+      pickType(w.widget_type || 'light', false);
+      onSourceChange();
+      updateLivePreview();
+    }
+
+    function pickColor(c, refresh = true) {
+      selectedColor = c;
+      document.querySelectorAll('#swatch-row .swatch').forEach(el => {
+        el.classList.toggle('selected', el.dataset.c === c);
+      });
+      if (refresh) updateLivePreview();
+    }
+
+    function pickType(t, refresh = true) {
+      selectedType = t;
+      document.querySelectorAll('#type-pills .pill').forEach(el => {
+        el.classList.toggle('selected', el.dataset.t === t);
+      });
+      if (!editingWidget && (t === 'button' || t === 'guarded_switch')) {
+        document.getElementById('w-source').value = 'manual';
+        onSourceChange();
+      }
+      if (refresh) updateLivePreview();
+    }
+
+    function onLabelInput() {
+      const val = document.getElementById('w-label').value;
+      if (!editingWidget && !idManuallyEdited) {
+        const slug = val.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        document.getElementById('w-id').value = slug || `widget-${state.widgets.length + 1}`;
+        syncWebhookDisplay();
+      }
+      updateLivePreview();
+    }
+
+    document.getElementById('w-id').addEventListener('input', () => {
+      idManuallyEdited = true;
+      syncWebhookDisplay();
+    });
+
+    function syncWebhookDisplay() {
+      const id = document.getElementById('w-id').value || 'widget';
+      document.getElementById('hook-url-text').textContent = `${location.origin}/api/hooks/${id}`;
+    }
+
+    function copyHookUrl(btn) {
+      navigator.clipboard.writeText(document.getElementById('hook-url-text').textContent);
+      btn.textContent = 'COPIED';
+      setTimeout(() => { btn.textContent = 'COPY'; }, 1500);
+    }
+
+    function onSourceChange() {
+      const src = document.getElementById('w-source').value;
+      const activeBox = document.getElementById('active-target-fields');
+      const hookBox = document.getElementById('webhook-fields');
+      const actionBox = document.getElementById('action-fields');
+      const targetLabel = document.getElementById('target-field-label');
+      const targetInput = document.getElementById('w-target');
+
+      activeBox.style.display = 'none';
+      hookBox.style.display = 'none';
+      actionBox.style.display = 'none';
+
+      if (src === 'ping' || src === 'tcp' || src === 'http_status' || src === 'http_json') {
+        activeBox.style.display = 'grid';
+        const meta = {
+          ping: ['IP Address or Hostname', '192.168.1.1'],
+          tcp: ['Host:Port', '192.168.1.10:22'],
+          http_status: ['Website or Endpoint URL', 'https://example.com'],
+          http_json: ['JSON API URL', 'http://192.168.1.20/api/status']
+        }[src];
+        targetLabel.textContent = meta[0];
+        targetInput.placeholder = meta[1];
+      }
+
+      if (src === 'webhook' || src === 'http_json') {
+        hookBox.style.display = 'flex';
+        syncWebhookDisplay();
+      }
+
+      if (src === 'manual' || selectedType === 'button' || selectedType === 'guarded_switch') {
+        actionBox.style.display = 'flex';
+        const isSwitch = selectedType === 'guarded_switch';
+        document.getElementById('single-action-box').style.display = isSwitch ? 'none' : 'block';
+        document.getElementById('dual-action-box').style.display = isSwitch ? 'grid' : 'none';
+      }
+    }
+
+    function parseSampleJson() {
+      const box = document.getElementById('detected-json-chips');
+      box.innerHTML = '';
+      try {
+        const obj = JSON.parse(document.getElementById('sample-json-input').value);
+        const paths = [];
+        const walk = (curr, prefix = '') => {
+          if (curr && typeof curr === 'object' && !Array.isArray(curr)) {
+            Object.entries(curr).forEach(([k, v]) => {
+              const p = prefix ? `${prefix}.${k}` : k;
+              if (v !== null && typeof v === 'object') walk(v, p);
+              else paths.push({ path: p, sample: v });
+            });
+          }
+        };
+        walk(obj);
+        paths.slice(0, 12).forEach(({ path, sample }) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'json-chip';
+          chip.textContent = `${path}: ${JSON.stringify(sample)}`;
+          chip.onclick = () => {
+            if (typeof sample === 'number' && selectedType === 'readout') {
+              document.getElementById('w-val-path').value = path;
+              document.getElementById('w-rule-path').value = path;
+              document.getElementById('w-rule-op').value = '>';
+              document.getElementById('w-rule-val').value = sample;
+            } else {
+              document.getElementById('w-rule-path').value = path;
+              document.getElementById('w-rule-op').value = '==';
+              document.getElementById('w-rule-val').value = sample;
+            }
+          };
+          box.appendChild(chip);
+        });
+      } catch (_) {}
+    }
+
+    function updateLivePreview() {
+      const label = (document.getElementById('w-label').value || 'PREVIEW').toUpperCase();
+      const sub = (document.getElementById('w-sublabel').value || '').toUpperCase();
+      const box = document.getElementById('live-preview-box');
+
+      let inner = `<div class="tile-label">${esc(label)}</div>`;
+      if (selectedType === 'readout') inner += `<div class="tile-readout">42.0</div>`;
+      if (sub) inner += `<div class="tile-sub">${esc(sub)}</div>`;
+      if (selectedType === 'guarded_switch') inner += `<div class="guard-cover"></div>`;
+
+      box.innerHTML = `<div class="tile lit-${selectedColor}">${inner}</div>`;
     }
 
     function buildWidgetPayloadFromForm() {
+      const src = document.getElementById('w-source').value;
       const op = document.getElementById('w-rule-op').value;
       let val = document.getElementById('w-rule-val').value;
       if (val === 'true') val = true;
       else if (val === 'false') val = false;
       else if (val !== '' && !isNaN(val) && (op === '>' || op === '<')) val = Number(val);
 
-      const actionUrl = document.getElementById('w-action-url').value.trim();
+      const isActiveMonitor = ['ping', 'tcp', 'http_status'].includes(src);
+      const alarmRule = isActiveMonitor
+        ? { path: 'healthy', op: '==', value: false }
+        : { path: document.getElementById('w-rule-path').value.trim() || 'state', op, value: val };
+
+      const actions = {};
+      if (selectedType === 'guarded_switch') {
+        if (document.getElementById('w-on-url').value.trim()) actions.on_url = document.getElementById('w-on-url').value.trim();
+        if (document.getElementById('w-off-url').value.trim()) actions.off_url = document.getElementById('w-off-url').value.trim();
+      } else if (document.getElementById('w-action-url').value.trim()) {
+        actions.url = document.getElementById('w-action-url').value.trim();
+      }
+
       return {
         id: document.getElementById('w-id').value.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-'),
         row: Number(document.getElementById('w-row').value) || 0,
         col: Number(document.getElementById('w-col').value) || 0,
         row_span: Number(document.getElementById('w-rspan').value) || 1,
         col_span: Number(document.getElementById('w-cspan').value) || 1,
-        widget_type: document.getElementById('w-type').value,
+        widget_type: selectedType,
         label: document.getElementById('w-label').value.trim(),
         sublabel: document.getElementById('w-sublabel').value.trim(),
-        color: document.getElementById('w-color').value,
+        color: selectedColor,
         sound_profile: document.getElementById('w-sound').value,
-        source_type: document.getElementById('w-source').value,
+        source_type: src,
         source_config: {
           target: document.getElementById('w-target').value.trim(),
           interval: Number(document.getElementById('w-interval').value) || 15,
           fail_threshold: Number(document.getElementById('w-threshold').value) || 2
         },
         rules: {
-          alarm_when: {
-            path: document.getElementById('w-rule-path').value.trim() || 'state',
-            op,
-            value: val
-          },
+          alarm_when: alarmRule,
           value_path: document.getElementById('w-val-path').value.trim()
         },
-        actions: actionUrl ? { url: actionUrl, on_url: actionUrl, off_url: actionUrl, method: 'POST' } : {}
+        actions
       };
     }
 
@@ -947,7 +1625,7 @@
       const isVis = tab === 'visual';
       document.getElementById('tab-w-vis').classList.toggle('active', isVis);
       document.getElementById('tab-w-json').classList.toggle('active', !isVis);
-      document.getElementById('w-visual-form').style.display = isVis ? 'grid' : 'none';
+      document.getElementById('w-visual-form').style.display = isVis ? 'flex' : 'none';
       document.getElementById('w-json-box').style.display = isVis ? 'none' : 'flex';
       if (!isVis) {
         document.getElementById('w-raw-json').value = JSON.stringify(buildWidgetPayloadFromForm(), null, 2);
@@ -962,11 +1640,10 @@
 
     async function submitWidgetVisual(e) {
       e.preventDefault();
-      const payload = buildWidgetPayloadFromForm();
       await fetch('/api/widgets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(buildWidgetPayloadFromForm())
       });
       closeModals();
     }
@@ -988,12 +1665,14 @@
     }
 
     /* ========================================================================
-       OTHER CONFIG MODAL ('o') — GRID SETTINGS + FULL YAML/JSON EDITOR
+       OTHER CONFIG MODAL ('o')
        ======================================================================== */
     function openOtherModal() {
       document.getElementById('s-rows').value = state.settings.rows || 4;
       document.getElementById('s-cols').value = state.settings.cols || 4;
-      document.getElementById('s-dimmer').value = state.settings.dimmer || 100;
+      const dim = state.settings.dimmer || 100;
+      document.getElementById('s-dimmer').value = dim;
+      document.getElementById('lbl-s-dimmer').textContent = `${dim}%`;
       switchOtherTab('panel');
       document.getElementById('modal-other').classList.add('open');
     }
