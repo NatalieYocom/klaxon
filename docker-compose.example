@@ -1,0 +1,11 @@
+services:
+  klaxon:
+    build: .
+    container_name: klaxon
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    volumes:
+      - ./data:/data
+    cap_add:
+      - NET_RAW
